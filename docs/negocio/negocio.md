@@ -138,8 +138,8 @@ O produto funciona se a pílula sai todo dia e é consumida. As metas abaixo sã
 
 | Risco | Impacto | Mitigação |
 | --- | --- | --- |
-| Token da assinatura usado fora do uso individual | Violação dos termos da Anthropic | App fica pessoal; abrir para outros só com chave de API |
-| Variável ANTHROPIC\_API\_KEY presente no ambiente | Consumo passa a ser cobrado por token | O app se recusa a iniciar se ela existir |
+| Token da assinatura usado fora do uso individual, ou pipeline diário automatizado não entendido como "uso comum" pela Anthropic (ver ADR 0001) | Violação dos termos da Anthropic; restrição sem aviso | App fica pessoal; troca para chave de API isolada e barata (US$ 10–20/mês estimados); abrir para outros só com chave de API |
+| Variável ANTHROPIC\_API\_KEY ou ANTHROPIC\_AUTH\_TOKEN presente no ambiente | Consumo passa a ser cobrado por token | O app se recusa a iniciar se qualquer uma existir |
 | Cota do Pro esgotada pelo agente | Dono fica sem Claude no dia | Execução às 5h, limite de turnos, Haiku no volume, registro de consumo |
 | Opus indisponível ou caro na cota do Pro | Curadoria pior ou cota esgotada | Modelo de cada etapa configurável; Sonnet como alternativa |
 | Computador desligado ou sem internet | Sem pílula no dia | Push avisa o atraso; nova tentativa ao religar |

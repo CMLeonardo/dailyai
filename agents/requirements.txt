@@ -1,1 +1,5 @@
-# Worker dependencies. Claude Agent SDK and APScheduler arrive in the next slices.
+# Worker dependencies. The worker also imports api.models/api.db (shared schema).
+claude-agent-sdk==0.2.176
+pyyaml==6.0.3
+sqlalchemy==2.1.6
+psycopg[binary]==3.3.6

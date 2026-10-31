@@ -1,7 +1,6 @@
-"""Worker entrypoint. Refuses to start if ANTHROPIC_API_KEY is present.
+"""Worker entrypoint. Refuses to start if paid-API credentials are present.
 
-The app must run on the Claude Pro subscription (CLAUDE_CODE_OAUTH_TOKEN). If an API key
-is present in the environment, the SDK could silently switch billing to the paid API.
+The app must run on the Claude Pro subscription (CLAUDE_CODE_OAUTH_TOKEN).
 """
 
 import logging
@@ -11,35 +10,21 @@ import sys
 import threading
 from types import FrameType
 
-FORBIDDEN_ENV_VAR = "ANTHROPIC_API_KEY"
+from agents.common.auth import ForbiddenApiKeyError, ensure_no_api_billing
+from api.log_masking import configure_logging
 
 logger = logging.getLogger("dailyai.worker")
 
 
-class ForbiddenApiKeyError(RuntimeError):
-    pass
-
-
-def ensure_no_api_key() -> None:
-    # Presence alone is forbidden, even if empty. Never log the value.
-    if FORBIDDEN_ENV_VAR in os.environ:
-        raise ForbiddenApiKeyError(
-            f"{FORBIDDEN_ENV_VAR} is set; refusing to start (use CLAUDE_CODE_OAUTH_TOKEN)."
-        )
-
-
 def run(stop_event: threading.Event) -> None:
-    ensure_no_api_key()
+    ensure_no_api_billing()
     logger.info("ok")
     stop_event.wait()
     logger.info("stopping")
 
 
 def main() -> int:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL") or "INFO",
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging(os.environ.get("LOG_LEVEL") or "INFO")
     stop_event = threading.Event()
 
     def _stop(_signum: int, _frame: FrameType | None) -> None:

@@ -7,7 +7,7 @@ A especificação completa está em `docs/negocio/negocio.md` e `docs/tecnico/te
 ## Contexto da fase atual
 
 - Uso pessoal, um único usuário, mas TODA tabela de dados do usuário tem `user_id`.
-- A IA roda na assinatura Claude Pro via `CLAUDE_CODE_OAUTH_TOKEN` (Claude Agent SDK). Nunca usar `ANTHROPIC_API_KEY`; o worker deve recusar iniciar se ela existir.
+- A IA roda na assinatura Claude Pro via `CLAUDE_CODE_OAUTH_TOKEN` (Claude Agent SDK). Nunca usar `ANTHROPIC_API_KEY` nem `ANTHROPIC_AUTH_TOKEN`; o worker deve recusar iniciar se qualquer uma existir. Ver `docs/tecnico/adr/0001-autenticacao-ia-token-pro.md`.
 - Desenvolvimento no Windows 10 com Docker Desktop (WSL2). Tudo roda via `docker compose`.
 
 ## Stack
@@ -47,13 +47,16 @@ A especificação completa está em `docs/negocio/negocio.md` e `docs/tecnico/te
 
 ## Comandos
 
-Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.example` e `infra/secrets/postgres_password.txt` criado pelo dono.
+Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.example`, e `infra/secrets/postgres_password.txt` e `infra/secrets/claude_code_oauth_token.txt` criados pelo dono.
 
-- Subir: `docker compose -f infra/docker-compose.yml --env-file .env up -d --build`
-- Status: `docker compose -f infra/docker-compose.yml ps`
+- Subir (aplica as migrações antes, pelo serviço `migrate`): `docker compose -f infra/docker-compose.yml --env-file .env up -d --build`
+- Status: `docker compose -f infra/docker-compose.yml ps -a` (`migrate` deve estar `Exited (0)`)
 - Health da API: `docker compose -f infra/docker-compose.yml exec api python -c "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"`
-- Testes: `docker compose -f infra/docker-compose.yml --env-file .env run --rm --build tests`
+- Smoke do Agent SDK (gasta cota do Pro): `docker compose -f infra/docker-compose.yml run --rm worker python -m agents.orchestrator.smoke`
+- Consumo registrado: `docker compose -f infra/docker-compose.yml exec db psql -U dailyai -d dailyai -c "select * from agent_runs order by id desc limit 5"`
+- Testes (usam o banco `dailyai_test`, criado automaticamente; não incluem os `live`): `docker compose -f infra/docker-compose.yml --env-file .env run --rm --build tests`
+- Testes `live` (chamada real ao Claude, gasta cota): `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests pytest -m live -p no:cacheprovider`
 - Lint e tipos: `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests sh -c "ruff check . && ruff format --check . && mypy apps agents tests"`
+- Nova migração: criar o arquivo em `apps/api/migrations/versions/`; ela é aplicada no próximo `up`
 - Derrubar: `docker compose -f infra/docker-compose.yml down`
-- Pre-commit (uma vez): `python -m pip install --user pre-commit==4.0.1` e `python -m pre_commit install`. Use sempre `python -m pre_commit ...`, porque a pasta Scripts do Python não está no PATH.
-- Migrações: (ainda não há; Alembic entra numa próxima fatia)
+- Pre-commit (uma vez): `python -m pip install --user pre-commit==4.7.0` e `python -m pre_commit install`. Use sempre `python -m pre_commit ...`, porque a pasta Scripts do Python não está no PATH.

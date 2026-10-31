@@ -11,6 +11,11 @@ x-db-env: &db-env
   TZ: ${TZ:-America/Sao_Paulo}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
 
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   db:
     image: postgres:16
@@ -29,6 +34,20 @@ services:
       timeout: 3s
       retries: 10
 
+  # Applies Alembic migrations, then exits. api and worker wait for it.
+  migrate:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    command: ["alembic", "-c", "api/alembic.ini", "upgrade", "head"]
+    restart: "no"
+    environment: *db-env
+    secrets: [postgres_password]
+    depends_on:
+      db:
+        condition: service_healthy
+    <<: *hardening
+
   api:
     build:
       context: ..
@@ -37,11 +56,9 @@ services:
     environment: *db-env
     secrets: [postgres_password]
     depends_on:
-      db:
-        condition: service_healthy
-    read_only: true
-    tmpfs: [/tmp]
-    security_opt: ["no-new-privileges:true"]
+      migrate:
+        condition: service_completed_successfully
+    <<: *hardening
     healthcheck:
       test:
         - CMD
@@ -58,19 +75,25 @@ services:
       dockerfile: infra/docker/worker.Dockerfile
     restart: unless-stopped
     environment:
-      TZ: ${TZ:-America/Sao_Paulo}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-    read_only: true
-    tmpfs: [/tmp]
-    security_opt: ["no-new-privileges:true"]
+      <<: *db-env
+      CLAUDE_CODE_OAUTH_TOKEN_FILE: /run/secrets/claude_code_oauth_token
+    secrets: [postgres_password, claude_code_oauth_token]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    <<: *hardening
 
   tests:
     profiles: [test]
     build:
       context: ..
       dockerfile: infra/docker/tests.Dockerfile
-    environment: *db-env
-    secrets: [postgres_password]
+    environment:
+      <<: *db-env
+      # Separate database, created by the test suite, so tests never touch app data.
+      POSTGRES_DB: dailyai_test
+      CLAUDE_CODE_OAUTH_TOKEN_FILE: /run/secrets/claude_code_oauth_token
+    secrets: [postgres_password, claude_code_oauth_token]
     depends_on:
       db:
         condition: service_healthy
@@ -78,6 +101,8 @@ services:
 secrets:
   postgres_password:
     file: ./secrets/postgres_password.txt
+  claude_code_oauth_token:
+    file: ./secrets/claude_code_oauth_token.txt
 
 volumes:
   pgdata:
