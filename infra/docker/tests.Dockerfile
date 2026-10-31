@@ -5,7 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     RUFF_CACHE_DIR=/tmp/ruff_cache \
-    MYPY_CACHE_DIR=/tmp/mypy_cache
+    MYPY_CACHE_DIR=/tmp/mypy_cache \
+    CLAUDE_CONFIG_DIR=/tmp/.claude
 
 WORKDIR /app
 COPY apps/api/requirements.txt /tmp/api-requirements.txt

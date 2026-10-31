@@ -1,11 +1,18 @@
 """DailyAI API entrypoint."""
 
+import os
 from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Response, status
 
 from api.db import check_db
+from api.log_masking import configure_logging
+
+configure_logging(
+    os.environ.get("LOG_LEVEL") or "INFO",
+    capture=("uvicorn", "uvicorn.error", "uvicorn.access"),
+)
 
 app = FastAPI(title="DailyAI API")
 

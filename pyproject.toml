@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]
@@ -21,8 +22,13 @@ python_version = "3.12"
 strict = true
 mypy_path = "apps:."
 explicit_package_bases = true
+exclude = ["apps/api/migrations/versions/"]
 
 [tool.pytest.ini_options]
 pythonpath = ["apps", "."]
 testpaths = ["tests"]
-markers = ["integration: needs a running Postgres (compose network)"]
+addopts = ["-m", "not live"]
+markers = [
+    "integration: needs a running Postgres (compose network)",
+    "live: calls Claude for real and spends Pro quota; run with -m live",
+]
