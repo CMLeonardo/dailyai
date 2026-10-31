@@ -1,0 +1,83 @@
+name: dailyai
+
+# No service publishes ports: db and api are reachable only inside the compose network.
+# External access will come later through Tailscale.
+
+x-db-env: &db-env
+  POSTGRES_HOST: db
+  POSTGRES_DB: ${POSTGRES_DB:-dailyai}
+  POSTGRES_USER: ${POSTGRES_USER:-dailyai}
+  POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+  TZ: ${TZ:-America/Sao_Paulo}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dailyai}
+      POSTGRES_USER: ${POSTGRES_USER:-dailyai}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      TZ: ${TZ:-America/Sao_Paulo}
+    secrets: [postgres_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    environment: *db-env
+    secrets: [postgres_password]
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infra/docker/worker.Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  tests:
+    profiles: [test]
+    build:
+      context: ..
+      dockerfile: infra/docker/tests.Dockerfile
+    environment: *db-env
+    secrets: [postgres_password]
+    depends_on:
+      db:
+        condition: service_healthy
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+
+volumes:
+  pgdata:

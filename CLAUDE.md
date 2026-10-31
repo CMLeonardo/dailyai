@@ -1,0 +1,59 @@
+# DailyAI
+
+PWA que entrega todo dia uma "pílula" de 30–60 min de conteúdo sobre IA e engenharia de software, com registro de estudos e ofensiva.
+
+A especificação completa está em `docs/negocio/negocio.md` e `docs/tecnico/tecnico.md`. Leia os dois antes de qualquer tarefa nova e trate-os como fonte da verdade. Se algo no código contradizer os docs, pare e pergunte.
+
+## Contexto da fase atual
+
+- Uso pessoal, um único usuário, mas TODA tabela de dados do usuário tem `user_id`.
+- A IA roda na assinatura Claude Pro via `CLAUDE_CODE_OAUTH_TOKEN` (Claude Agent SDK). Nunca usar `ANTHROPIC_API_KEY`; o worker deve recusar iniciar se ela existir.
+- Desenvolvimento no Windows 10 com Docker Desktop (WSL2). Tudo roda via `docker compose`.
+
+## Stack
+
+- Front: Next.js (App Router) + PWA (service worker, manifest, Web Push) em `apps/web`
+- API: FastAPI (Python 3.12), SQLAlchemy, Alembic em `apps/api`
+- Agentes: Claude Agent SDK (Python) em `agents/`
+- Conectores: servidores MCP próprios (FastMCP) em `mcp-servers/`
+- Banco: PostgreSQL 16
+- Agendamento: APScheduler no container worker
+- Qualidade: pytest, ruff, mypy, Playwright, gitleaks
+
+## Regras de trabalho
+
+- Trabalhe em fatias pequenas e verificáveis. Ao fim de cada fatia: testes passando, ruff e mypy limpos, e um resumo do que mudou.
+- Proponha um plano antes de escrever código em qualquer tarefa com mais de um arquivo.
+- Configuração fora do código: modelos e limites em `config/agents.yaml`, fontes em `config/sources.yaml`.
+- Cada fonte implementa `fetch(since) -> list[Item]`; a falha de uma fonte nunca derruba o pipeline.
+- Volume com código ou Haiku; Sonnet para busca complementar e abertura; Opus só na curadoria final (Sonnet como alternativa, via config).
+- Interface, resumos, mensagens de push e textos ao usuário em português do Brasil. Código, nomes de variáveis e commits em inglês.
+- Datas do usuário sempre no fuso dele (padrão America/Sao_Paulo), nunca UTC, para regras de dia e ofensiva.
+
+## Regras de negócio que não podem quebrar
+
+- Pílula: soma estimada entre 30 e 60 min; texto a ~230 palavras/min; vídeo pela duração real; no máximo 40% do tempo num tema e 2 itens por fonte; no máximo 1 paper por dia; nada repetido de pílulas anteriores.
+- Ofensiva: dia válido = soma das sessões do dia >= 15 min. 1º e 2º dia seguidos sem estudo congelam; o 3º zera. Recorde e histórico nunca são apagados. Sessão atravessando a meia-noite conta no dia em que começou; sessão aberta fecha sozinha após 4 h.
+- Push diário às 9h no fuso do usuário, com mensagem conforme o estado da ofensiva.
+
+## Segurança (obrigatório)
+
+- Nenhum segredo no código, na imagem Docker ou no Git. Segredos via Docker secrets em `infra/secrets/` (ignorado pelo Git); só `.env.example` sem valores é versionado.
+- `gitleaks` no pre-commit. Nunca desative nem contorne.
+- Nunca imprima tokens, chaves ou e-mails em logs; use o filtro de mascaramento.
+- Senhas com Argon2; JWT de 15 min + refresh token em cookie httpOnly, Secure, SameSite=Strict.
+- Banco e API sem portas expostas para fora da rede do compose; acesso externo só via Tailscale.
+- Nunca leia, exiba ou edite arquivos dentro de `infra/secrets/`.
+
+## Comandos
+
+Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.example` e `infra/secrets/postgres_password.txt` criado pelo dono.
+
+- Subir: `docker compose -f infra/docker-compose.yml --env-file .env up -d --build`
+- Status: `docker compose -f infra/docker-compose.yml ps`
+- Health da API: `docker compose -f infra/docker-compose.yml exec api python -c "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"`
+- Testes: `docker compose -f infra/docker-compose.yml --env-file .env run --rm --build tests`
+- Lint e tipos: `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests sh -c "ruff check . && ruff format --check . && mypy apps agents tests"`
+- Derrubar: `docker compose -f infra/docker-compose.yml down`
+- Pre-commit (uma vez): `python -m pip install --user pre-commit==4.0.1` e `python -m pre_commit install`. Use sempre `python -m pre_commit ...`, porque a pasta Scripts do Python não está no PATH.
+- Migrações: (ainda não há; Alembic entra numa próxima fatia)

@@ -1,0 +1,8 @@
+title = "dailyai gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Template file with keys only, no values"
+paths = ['''^\.env\.example$''']

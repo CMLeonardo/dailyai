@@ -1,0 +1,1 @@
+# Worker dependencies. Claude Agent SDK and APScheduler arrive in the next slices.
