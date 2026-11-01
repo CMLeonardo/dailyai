@@ -1,0 +1,19 @@
+{
+  "items": [
+    {
+      "id": "vidLong",
+      "snippet": {"title": "Building agents that work", "channelTitle": "Sample Channel", "publishedAt": "2026-10-31T14:00:00Z", "description": "A long talk.", "liveBroadcastContent": "none"},
+      "contentDetails": {"duration": "PT1H2M5S"}
+    },
+    {
+      "id": "vidShort",
+      "snippet": {"title": "Quick tip #shorts", "channelTitle": "Sample Channel", "publishedAt": "2026-10-31T13:00:00Z", "description": "", "liveBroadcastContent": "none"},
+      "contentDetails": {"duration": "PT45S"}
+    },
+    {
+      "id": "vidLive",
+      "snippet": {"title": "Live Q&A", "channelTitle": "Sample Channel", "publishedAt": "2026-10-31T12:00:00Z", "description": "", "liveBroadcastContent": "upcoming"},
+      "contentDetails": {"duration": "P0D"}
+    }
+  ]
+}

@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "sources.yaml"
-SOURCE_TYPES = ("rss", "hackernews", "devto")
+SOURCE_TYPES = ("rss", "hackernews", "devto", "youtube", "linkedin")
 FORMATS = ("text", "video", "paper")
 _FIELDS = {
     "type",
@@ -23,7 +23,12 @@ _FIELDS = {
     "default_minutes",
     "params",
 }
-_REQUIRED_PARAMS = {"hackernews": {"min_score", "keywords"}, "devto": {"tags"}}
+_REQUIRED_PARAMS = {
+    "hackernews": {"min_score", "keywords"},
+    "devto": {"tags"},
+    "youtube": {"channel_id"},
+    "linkedin": {"topics"},
+}
 
 
 class SourcesConfigError(ValueError):

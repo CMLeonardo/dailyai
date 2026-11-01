@@ -47,7 +47,7 @@ A especificação completa está em `docs/negocio/negocio.md` e `docs/tecnico/te
 
 ## Comandos
 
-Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.example`, e `infra/secrets/postgres_password.txt` e `infra/secrets/claude_code_oauth_token.txt` criados pelo dono.
+Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.example`, e `infra/secrets/postgres_password.txt`, `infra/secrets/claude_code_oauth_token.txt` e `infra/secrets/youtube_api_key.txt` criados pelo dono.
 
 - Subir (aplica as migrações antes, pelo serviço `migrate`): `docker compose -f infra/docker-compose.yml --env-file .env up -d --build`
 - Status: `docker compose -f infra/docker-compose.yml ps -a` (`migrate` deve estar `Exited (0)`)
@@ -59,7 +59,8 @@ Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.exa
 - Testes (usam o banco `dailyai_test`, criado automaticamente; não incluem `live` nem `network`): `docker compose -f infra/docker-compose.yml --env-file .env run --rm --build tests`
 - Testes `live` (chamada real ao Claude, gasta cota): `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests pytest -m live -p no:cacheprovider`
 - Testes `network` (acessam os sites reais de uma fonte de cada tipo): `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests pytest -m network -p no:cacheprovider`
-- Lint e tipos: `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests sh -c "ruff check . && ruff format --check . && mypy apps agents mcp-servers/feeds/feeds_server tests"`
+- Conferir canais do YouTube antes de cadastrar (2 unidades de cota cada; mostra ID, último upload e título): `docker compose -f infra/docker-compose.yml run --rm --no-deps mcp-youtube python -m youtube_server.resolve @GOTO- @InfoQ`
+- Lint e tipos: `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests sh -c "ruff check . && ruff format --check . && mypy apps agents mcp-servers/feeds/feeds_server mcp-servers/youtube/youtube_server mcp-servers/linkedin-search/linkedin_server tests"`
 - Nova migração: criar o arquivo em `apps/api/migrations/versions/`; ela é aplicada no próximo `up`
 - Derrubar: `docker compose -f infra/docker-compose.yml down`
 - Pre-commit (uma vez): `python -m pip install --user pre-commit==4.7.0` e `python -m pre_commit install`. Use sempre `python -m pre_commit ...`, porque a pasta Scripts do Python não está no PATH.

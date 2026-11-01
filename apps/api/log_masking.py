@@ -5,6 +5,8 @@ import re
 
 _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"sk-ant-[A-Za-z0-9_\-]+"), "sk-ant-***"),
+    (re.compile(r"AIza[0-9A-Za-z_\-]{20,}"), "AIza***"),  # Google API keys
+    (re.compile(r"([?&](?:key|api_key|access_token)=)[^&\s]+"), r"\1***"),
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]+=*"), "Bearer ***"),
     (
         re.compile(r"(?i)\b([\w-]*(?:api[_-]?key|token|secret|password))(\s*[=:]\s*)[^\s,;]+"),
@@ -45,3 +47,6 @@ def configure_logging(level: str = "INFO", *, capture: tuple[str, ...] = ()) -> 
         logger = logging.getLogger(name)
         logger.handlers = []
         logger.propagate = True
+    # HTTP clients log full request URLs (query strings included) at INFO.
+    for name in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)

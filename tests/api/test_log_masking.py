@@ -14,6 +14,8 @@ from api.log_masking import MaskingFormatter, mask
         ("api_key=supersecret123 next", "supersecret123"),
         ("JWT_SECRET: hunter2", "hunter2"),
         ("contato: fulano.silva@example.com.br", "fulano.silva"),
+        ("key AIzaSyA1234567890abcdefghijklmnopqrstu", "SyA1234567890"),
+        ("GET https://x.googleapis.com/v3/videos?id=1&key=secret123", "secret123"),
     ],
 )
 def test_mask_hides_secrets(raw: str, leaked: str) -> None:

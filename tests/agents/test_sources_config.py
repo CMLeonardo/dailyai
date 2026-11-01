@@ -19,6 +19,11 @@ def test_repo_sources_load_with_defaults() -> None:
     assert sources["arxiv-cs-ai"].default_minutes == 30
     assert sources["reddit"].fetch_page is False
     assert "llm" in sources["hackernews"].params["keywords"]
+    youtube = [s for s in sources.values() if s.type == "youtube"]
+    assert len(youtube) == 8
+    assert all(str(s.params["channel_id"]).startswith("UC") for s in youtube)
+    assert all(s.format == "video" for s in youtube)
+    assert sources["linkedin-pulse"].type == "linkedin"
 
 
 @pytest.mark.parametrize(
