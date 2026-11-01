@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Agents in production</title></head>
+<body>
+  <nav><a href="/">Home</a> <a href="/about">About</a> <a href="/subscribe">Subscribe to our newsletter</a></nav>
+  <article>
+    <h1>Agents in production</h1>
+    <p>Running language model agents in production taught us that reliability comes from boring engineering: clear tool contracts, strict timeouts, idempotent actions and detailed traces for every step the agent takes.</p>
+    <p>We started by giving the agent a small set of well documented tools. Each tool validated its input, returned structured output and failed loudly with an actionable message when something went wrong, so the model could recover instead of guessing.</p>
+    <p>Evaluation was the second pillar. We collected real tasks from users, wrote rubrics with concrete pass criteria, and ran the suite on every prompt or model change. Regressions became visible within minutes rather than weeks after a release.</p>
+    <p>Finally, we treated cost and latency as product features. Caching stable prompt prefixes, choosing smaller models for high volume steps and keeping the strongest model for the final decision cut our bill in half without hurting quality.</p>
+  </article>
+  <footer>Copyright 2026 Example Inc. All rights reserved. Privacy policy. Terms of service.</footer>
+</body>
+</html>

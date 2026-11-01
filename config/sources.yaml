@@ -1,1 +1,54 @@
-# Content sources and weights (filled in upcoming Phase 1 slices).
+# Content sources. Every URL below was checked on 2026-10-31.
+# Left out: Anthropic blog (no RSS feed: 404) and Hugging Face Papers (no public feed: 401).
+# The web-search stage (Sonnet) will cover sources without feeds.
+#
+# Fields: type (rss | hackernews | devto), name (unique), url, language (en | pt),
+# weight, active, max_items, format (text | paper), fetch_page (download the article
+# when the feed only has a short summary), default_minutes (fixed estimate; used for
+# papers, whose abstract page says nothing about the reading time), params (per type).
+defaults:
+  language: en
+  weight: 1.0
+  active: true
+  max_items: 20
+  format: text
+  fetch_page: true
+  default_minutes: null
+
+sources:
+  # Blogs and newsletters
+  - {type: rss, name: openai-news, url: "https://openai.com/news/rss.xml"}
+  - {type: rss, name: deepmind-blog, url: "https://deepmind.google/blog/rss.xml"}
+  - {type: rss, name: github-blog, url: "https://github.blog/feed/"}
+  - {type: rss, name: martin-fowler, url: "https://martinfowler.com/feed.atom"}
+  - {type: rss, name: infoq, url: "https://feed.infoq.com/"}
+  - {type: rss, name: thoughtworks-insights, url: "https://www.thoughtworks.com/rss/insights.xml"}
+  - {type: rss, name: simon-willison, url: "https://simonwillison.net/atom/everything/"}
+  - {type: rss, name: latent-space, url: "https://www.latent.space/feed"}
+  - {type: rss, name: pragmatic-engineer, url: "https://newsletter.pragmaticengineer.com/feed"}
+
+  # Reddit (RSS): one combined request for the four subreddits listed in tecnico.md.
+  # Separate requests hit Reddit's unauthenticated rate limit (HTTP 429) on 2026-10-31.
+  # Pages are not downloaded for the same reason.
+  - {type: rss, name: reddit, url: "https://www.reddit.com/r/ExperiencedDevs+LocalLLaMA+MachineLearning+softwarearchitecture/.rss", fetch_page: false, max_items: 30}
+
+  # Papers (arXiv RSS is empty on weekends)
+  - {type: rss, name: arxiv-cs-ai, url: "https://rss.arxiv.org/rss/cs.AI", format: paper, fetch_page: false, default_minutes: 30, max_items: 15}
+  - {type: rss, name: arxiv-cs-se, url: "https://rss.arxiv.org/rss/cs.SE", format: paper, fetch_page: false, default_minutes: 30, max_items: 15}
+
+  # Hacker News (Algolia search API)
+  - type: hackernews
+    name: hackernews
+    url: "https://hn.algolia.com/api/v1"
+    max_items: 30
+    params:
+      min_score: 100
+      keywords: [ai, llm, agent, agents, claude, gpt, model, models, mcp, rag, software, engineering, architecture, programming, developer, coding]
+
+  # dev.to (public API)
+  - type: devto
+    name: devto
+    url: "https://dev.to/api"
+    max_items: 20
+    params:
+      tags: [ai, agents, architecture, llm]

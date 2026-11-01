@@ -1,0 +1,8 @@
+{
+  "hits": [
+    {"objectID": "101", "title": "Building reliable LLM agents", "url": "https://example.org/llm-agents", "author": "pg", "points": 250, "created_at_i": 1793448000, "story_text": null},
+    {"objectID": "102", "title": "An Italian farmer found unknown seeds", "url": "https://example.org/seeds", "author": "x", "points": 300, "created_at_i": 1793448000},
+    {"objectID": "103", "title": "Ask HN: How do you review AI-generated code?", "url": null, "author": "dev", "points": 180, "created_at_i": 1793451600, "story_text": "<p>Curious how teams handle this.</p>"},
+    {"objectID": "104", "title": "Mainframe nostalgia", "url": "https://example.org/mainframes", "author": "y", "points": 120, "created_at_i": 1793451600}
+  ]
+}

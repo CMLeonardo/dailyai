@@ -53,10 +53,13 @@ Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.exa
 - Status: `docker compose -f infra/docker-compose.yml ps -a` (`migrate` deve estar `Exited (0)`)
 - Health da API: `docker compose -f infra/docker-compose.yml exec api python -c "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"`
 - Smoke do Agent SDK (gasta cota do Pro): `docker compose -f infra/docker-compose.yml run --rm worker python -m agents.orchestrator.smoke`
+- Coleta de conteúdo (sem IA; fontes em `config/sources.yaml`): `docker compose -f infra/docker-compose.yml run --rm worker python -m agents.orchestrator.collect` (opções: `--since-hours 36`, `--page-limit 60`)
+- Itens coletados por fonte: `docker compose -f infra/docker-compose.yml exec db psql -U dailyai -d dailyai -c "select s.name, count(*), round(avg(c.minutes),1) as media_min from content_items c join sources s on s.id = c.source_id group by s.name order by s.name"`
 - Consumo registrado: `docker compose -f infra/docker-compose.yml exec db psql -U dailyai -d dailyai -c "select * from agent_runs order by id desc limit 5"`
-- Testes (usam o banco `dailyai_test`, criado automaticamente; não incluem os `live`): `docker compose -f infra/docker-compose.yml --env-file .env run --rm --build tests`
+- Testes (usam o banco `dailyai_test`, criado automaticamente; não incluem `live` nem `network`): `docker compose -f infra/docker-compose.yml --env-file .env run --rm --build tests`
 - Testes `live` (chamada real ao Claude, gasta cota): `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests pytest -m live -p no:cacheprovider`
-- Lint e tipos: `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests sh -c "ruff check . && ruff format --check . && mypy apps agents tests"`
+- Testes `network` (acessam os sites reais de uma fonte de cada tipo): `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests pytest -m network -p no:cacheprovider`
+- Lint e tipos: `docker compose -f infra/docker-compose.yml --env-file .env run --rm tests sh -c "ruff check . && ruff format --check . && mypy apps agents mcp-servers/feeds/feeds_server tests"`
 - Nova migração: criar o arquivo em `apps/api/migrations/versions/`; ela é aplicada no próximo `up`
 - Derrubar: `docker compose -f infra/docker-compose.yml down`
 - Pre-commit (uma vez): `python -m pip install --user pre-commit==4.7.0` e `python -m pre_commit install`. Use sempre `python -m pre_commit ...`, porque a pasta Scripts do Python não está no PATH.
