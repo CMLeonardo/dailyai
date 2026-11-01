@@ -104,6 +104,15 @@ async def health(_request: Request) -> JSONResponse:
 
 
 def main() -> None:
+    import logging
+
+    from api.log_masking import configure_logging
+
+    configure_logging(
+        os.environ.get("LOG_LEVEL") or "INFO",
+        capture=("fastmcp", "mcp", "uvicorn", "uvicorn.error", "uvicorn.access"),
+    )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     port = int(os.environ.get("PORT") or "8000")
     mcp.run(transport="http", host="0.0.0.0", port=port)  # noqa: S104 - compose network only
 

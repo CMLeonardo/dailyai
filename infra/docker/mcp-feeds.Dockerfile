@@ -11,6 +11,8 @@ COPY mcp-servers/feeds/requirements.txt /tmp/requirements.txt
 RUN pip install -r /tmp/requirements.txt \
     && useradd --system --uid 10001 --no-create-home app
 
+# Log masking shared with the API (only this module is needed).
+COPY apps/api/__init__.py apps/api/log_masking.py /app/api/
 COPY mcp-servers/feeds/feeds_server /app/feeds_server
 
 USER app

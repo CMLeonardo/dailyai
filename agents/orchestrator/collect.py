@@ -1,4 +1,6 @@
-"""Daily collection (no AI): sources -> normalize -> dedupe -> estimate time -> content_items.
+"""Daily collection: sources -> normalize -> dedupe -> estimate time -> content_items.
+
+No AI except the LinkedIn search source, whose Claude usage is recorded in agent_runs.
 
 Run inside the worker container:
     python -m agents.orchestrator.collect [--since-hours 36] [--page-limit 60]
@@ -12,15 +14,17 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from agents.collectors.base import Collector, FeedsClient, Item
+from agents.collectors.base import FEEDS, Clients, Collector, Item, StageUsage
 from agents.collectors.estimate import is_short, reading_minutes, word_count
-from agents.collectors.mcp_client import connect
+from agents.collectors.mcp_client import connect_all
 from agents.collectors.normalize import canonical_url, title_hash
 from agents.collectors.sources import build_collector
+from agents.common.auth import ensure_no_api_billing
 from agents.common.sources import SourceConfig, load_sources
 from api.db import get_engine
 from api.log_masking import configure_logging
@@ -33,7 +37,7 @@ DEFAULT_SINCE_HOURS = 36  # covers a missed day when the computer was off
 DEFAULT_PAGE_LIMIT = 60  # article pages downloaded per run
 TITLE_DEDUP_DAYS = 30  # same title from another URL within this window = duplicate
 
-CollectorFactory = Callable[[SourceConfig, FeedsClient], Collector]
+CollectorFactory = Callable[[SourceConfig, Clients], Collector]
 
 
 @dataclass
@@ -95,8 +99,10 @@ def _is_known(session: Session, url: str, hashed: str, now: datetime) -> bool:
 
 
 async def _estimate_minutes(
-    item: Item, cfg: SourceConfig, feeds: FeedsClient, budget: _PageBudget
+    item: Item, cfg: SourceConfig, clients: Clients, budget: _PageBudget
 ) -> int | None:
+    if item.minutes is not None:  # real duration (videos)
+        return item.minutes
     if cfg.default_minutes is not None:
         return cfg.default_minutes
     text = item.text
@@ -106,7 +112,7 @@ async def _estimate_minutes(
         budget.remaining -= 1
         budget.used += 1
         try:
-            data = await feeds.call("fetch_article_text", {"url": item.url})
+            data = await clients[FEEDS].call("fetch_article_text", {"url": item.url})
         except Exception as exc:  # one bad page never stops the run
             logger.info("page text unavailable for %s: %s", cfg.name, type(exc).__name__)
             return None
@@ -116,9 +122,26 @@ async def _estimate_minutes(
     return reading_minutes(word_count(text))
 
 
+def _record_usage(session: Session, usage: StageUsage, started: datetime) -> None:
+    session.add(
+        AgentRun(
+            stage=usage.stage,
+            model=usage.model,
+            status="success",
+            started_at=started,
+            finished_at=datetime.now(UTC),
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cache_read_tokens=usage.cache_read_tokens,
+            cache_creation_tokens=usage.cache_creation_tokens,
+            cost_usd=Decimal(str(usage.cost_usd)) if usage.cost_usd is not None else None,
+        )
+    )
+
+
 async def collect(
     session_factory: Callable[[], Session],
-    feeds: FeedsClient,
+    clients: Clients,
     configs: Sequence[SourceConfig],
     since: datetime,
     *,
@@ -138,12 +161,17 @@ async def collect(
         for cfg in (c for c in configs if c.active):
             source_report = SourceReport(name=cfg.name)
             report.sources.append(source_report)
+            started = datetime.now(UTC)
+            collector = collector_factory(cfg, clients)
             try:
-                items = await collector_factory(cfg, feeds).fetch(since)
+                items = await collector.fetch(since)
             except Exception as exc:  # a failing source never stops the others
                 source_report.error = type(exc).__name__
                 logger.warning("source %s failed: %s: %s", cfg.name, type(exc).__name__, exc)
                 continue
+            usage = getattr(collector, "usage", None)
+            if isinstance(usage, StageUsage):
+                _record_usage(session, usage, started)
             source_report.fetched = len(items)
             now = datetime.now(UTC)
             for item in items:
@@ -167,7 +195,7 @@ async def collect(
                         published_at=item.published_at,
                         format=item.format,
                         language=cfg.language,
-                        minutes=await _estimate_minutes(item, cfg, feeds, budget),
+                        minutes=await _estimate_minutes(item, cfg, clients, budget),
                         collected_at=now,
                     )
                 )
@@ -193,14 +221,15 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 async def _run(args: argparse.Namespace) -> CollectReport:
     session_factory = sessionmaker(get_engine(), expire_on_commit=False)
     since = datetime.now(UTC) - timedelta(hours=args.since_hours)
-    async with connect() as feeds:
+    async with connect_all() as clients:
         return await collect(
-            session_factory, feeds, load_sources(), since, page_limit=args.page_limit
+            session_factory, clients, load_sources(), since, page_limit=args.page_limit
         )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     configure_logging(os.environ.get("LOG_LEVEL") or "INFO")
+    ensure_no_api_billing()
     report = asyncio.run(_run(_parse_args(argv)))
     for s in report.sources:
         logger.info(

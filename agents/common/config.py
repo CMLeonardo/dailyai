@@ -7,7 +7,15 @@ from typing import Any
 
 import yaml
 
-REQUIRED_STAGES = ("smoke", "triage", "summarizer", "complement_search", "curator", "opening")
+REQUIRED_STAGES = (
+    "smoke",
+    "triage",
+    "summarizer",
+    "complement_search",
+    "linkedin_search",
+    "curator",
+    "opening",
+)
 _STAGE_KEYS = {"model", "max_turns", "max_items"}
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "agents.yaml"
 

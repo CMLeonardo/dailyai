@@ -1,0 +1,8 @@
+{
+  "items": [
+    {"contentDetails": {"videoId": "vidLong", "videoPublishedAt": "2026-10-31T14:00:00Z"}},
+    {"contentDetails": {"videoId": "vidShort", "videoPublishedAt": "2026-10-31T13:00:00Z"}},
+    {"contentDetails": {"videoId": "vidLive", "videoPublishedAt": "2026-10-31T12:00:00Z"}},
+    {"contentDetails": {"videoId": "vidOld", "videoPublishedAt": "2024-05-01T12:00:00Z"}}
+  ]
+}

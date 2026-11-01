@@ -23,7 +23,7 @@ def test_real_source_returns_items(name: str) -> None:
     async def run() -> list[Any]:
         server.set_fetcher(None)  # real HTTP client
         async with connect(server.mcp) as feeds:
-            return await build_collector(source, feeds).fetch(since)
+            return await build_collector(source, {"feeds": feeds}).fetch(since)
 
     items = asyncio.run(run())
     assert items, f"{name} returned no items in the last 7 days"

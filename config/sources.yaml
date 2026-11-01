@@ -2,7 +2,7 @@
 # Left out: Anthropic blog (no RSS feed: 404) and Hugging Face Papers (no public feed: 401).
 # The web-search stage (Sonnet) will cover sources without feeds.
 #
-# Fields: type (rss | hackernews | devto), name (unique), url, language (en | pt),
+# Fields: type (rss | hackernews | devto | youtube | linkedin), name (unique), url, language (en | pt),
 # weight, active, max_items, format (text | paper), fetch_page (download the article
 # when the feed only has a short summary), default_minutes (fixed estimate; used for
 # papers, whose abstract page says nothing about the reading time), params (per type).
@@ -52,3 +52,29 @@ sources:
     max_items: 20
     params:
       tags: [ai, agents, architecture, llm]
+
+  # LinkedIn Pulse articles, found by Claude (Sonnet + WebSearch) through the MCP
+  # linkedin-search server. Uses Pro quota: one search per run (see agents.yaml).
+  - type: linkedin
+    name: linkedin-pulse
+    url: "https://www.linkedin.com/pulse/"
+    max_items: 10
+    params:
+      topics:
+        - AI model releases and research trends
+        - AI agents, MCP and multi-agent systems in practice
+        - software architecture and engineering practices
+        - AI-assisted software development and developer tools
+        - spec-driven development and AI-first engineering methods
+
+  # YouTube channels (MCP youtube): 2 quota units per channel per run, never search (100).
+  # Checked on 2026-11-01 with youtube_server.resolve (id + upload in the last 3 months).
+  # Left out for inactivity: @AndrejKarpathy (last upload 2025-02), @YannicKilcher (2026-03).
+  - {type: youtube, name: yt-anthropic, url: "https://www.youtube.com/@anthropic-ai", format: video, max_items: 3, params: {channel_id: UCrDwWp7EBBv4NwvScIpBDOA}}
+  - {type: youtube, name: yt-google-deepmind, url: "https://www.youtube.com/@googledeepmind", format: video, max_items: 3, params: {channel_id: UCP7jMXSY2xbc3KCAE0MHQ-A}}
+  - {type: youtube, name: yt-ai-explained, url: "https://www.youtube.com/@aiexplained-official", format: video, max_items: 3, params: {channel_id: UCNJ1Ymd5yFuUPtn21xtRbbw}}
+  - {type: youtube, name: yt-two-minute-papers, url: "https://www.youtube.com/@TwoMinutePapers", format: video, max_items: 3, params: {channel_id: UCbfYPyITQ-7l4upoX8nvctg}}
+  - {type: youtube, name: yt-latent-space, url: "https://www.youtube.com/@LatentSpacePod", format: video, max_items: 3, params: {channel_id: UCxBcwypKK-W3GHd_RZ9FZrQ}}
+  - {type: youtube, name: yt-goto, url: "https://www.youtube.com/@GOTO-", format: video, max_items: 3, params: {channel_id: UCs_tLP3AiwYKwdUHpltJPuA}}
+  - {type: youtube, name: yt-infoq, url: "https://www.youtube.com/@InfoQ", format: video, max_items: 3, params: {channel_id: UCkQX1tChV7Z7l1LFF4L9j_g}}
+  - {type: youtube, name: yt-arjancodes, url: "https://www.youtube.com/@ArjanCodes", format: video, max_items: 3, params: {channel_id: UCVhQ2NnY5Rskt6UjCUkJ_DA}}

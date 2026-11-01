@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agents.collectors.base import Collector, FeedsClient, Item
+from agents.collectors.base import FEEDS, Clients, Collector, Item, StageUsage
 from agents.common.sources import SourceConfig
 from agents.orchestrator.collect import collect
 from api.models import AgentRun, ContentItem, Source
@@ -57,8 +57,8 @@ class FakeCollector:
 
 def _factory(
     plan: Mapping[str, list[Item] | Exception],
-) -> Callable[[SourceConfig, FeedsClient], Collector]:
-    return lambda cfg, _feeds: FakeCollector(cfg, plan[cfg.name])
+) -> Callable[[SourceConfig, Clients], Collector]:
+    return lambda cfg, _clients: FakeCollector(cfg, plan[cfg.name])
 
 
 def _cfg(name: str, **kwargs: Any) -> SourceConfig:
@@ -75,7 +75,7 @@ def _run(
     return asyncio.run(
         collect(
             factory,
-            feeds or FakeFeeds(),
+            {FEEDS: feeds or FakeFeeds()},
             configs,
             SINCE,
             page_limit=page_limit,
@@ -230,3 +230,60 @@ def test_collect_persists_in_postgres(pg_session_factory: Callable[[], Session])
             select(ContentItem).where(ContentItem.canonical_url == "https://blog.example.com/pg")
         ).one()
         assert stored.minutes == 2
+
+
+def test_known_video_duration_is_used_without_fetching_pages(
+    sqlite_session_factory: Callable[[], Session],
+) -> None:
+    video = Item(
+        url="https://www.youtube.com/watch?v=abc",
+        title="Talk",
+        author="Channel",
+        published_at=datetime(2026, 10, 31, tzinfo=UTC),
+        text="short description",
+        format="video",
+        source_name="yt",
+        minutes=42,
+    )
+    feeds = FakeFeeds()
+    _run(sqlite_session_factory, [_cfg("yt")], {"yt": [video]}, feeds=feeds)
+
+    assert feeds.calls == []
+    with sqlite_session_factory() as session:
+        stored = session.scalars(select(ContentItem)).one()
+        assert (stored.format, stored.minutes) == ("video", 42)
+
+
+class UsageCollector(FakeCollector):
+    def __init__(self, source: SourceConfig, items: list[Item]) -> None:
+        super().__init__(source, items)
+        self.usage = StageUsage(
+            stage="linkedin_search",
+            model="claude-sonnet-5-5",
+            input_tokens=1200,
+            output_tokens=300,
+            cost_usd=0.0081,
+        )
+
+
+def test_claude_usage_of_a_source_is_recorded_in_agent_runs(
+    sqlite_session_factory: Callable[[], Session],
+) -> None:
+    item = _item("https://www.linkedin.com/pulse/a", "Pulse A")
+    asyncio.run(
+        collect(
+            sqlite_session_factory,
+            {FEEDS: FakeFeeds()},
+            [_cfg("linkedin-pulse")],
+            SINCE,
+            collector_factory=lambda cfg, _clients: UsageCollector(cfg, [item]),
+        )
+    )
+    with sqlite_session_factory() as session:
+        runs = {r.stage: r for r in session.scalars(select(AgentRun))}
+    assert runs["linkedin_search"].model == "claude-sonnet-5-5"
+    assert (runs["linkedin_search"].input_tokens, runs["linkedin_search"].output_tokens) == (
+        1200,
+        300,
+    )
+    assert runs["collect"].status == "success"
