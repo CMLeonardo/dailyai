@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Sample Engineering Blog</title>
+    <link>https://blog.example.com/</link>
+    <description>Fixture feed</description>
+    <item>
+      <title>Agents in production &amp; what we learned</title>
+      <link>https://blog.example.com/agents-in-production?utm_source=rss</link>
+      <dc:creator>Ana Souza</dc:creator>
+      <pubDate>Sat, 31 Oct 2026 12:00:00 GMT</pubDate>
+      <description>A short teaser.</description>
+      <content:encoded><![CDATA[<p>Full article body with <b>many</b> words.</p><p>Second paragraph.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Only a summary here</title>
+      <link>https://blog.example.com/summary-only</link>
+      <pubDate>Sat, 31 Oct 2026 09:00:00 GMT</pubDate>
+      <description>&lt;p&gt;Read the rest on the site.&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>Old post</title>
+      <link>https://blog.example.com/old</link>
+      <pubDate>Mon, 01 Jan 2024 09:00:00 GMT</pubDate>
+      <description>Too old to be collected.</description>
+    </item>
+    <item>
+      <title>No link entry</title>
+      <pubDate>Sat, 31 Oct 2026 10:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

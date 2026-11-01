@@ -69,6 +69,25 @@ services:
       timeout: 5s
       retries: 5
 
+  # Feeds MCP server (RSS, Hacker News, dev.to, article text). Internal network only.
+  mcp-feeds:
+    build:
+      context: ..
+      dockerfile: infra/docker/mcp-feeds.Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+    <<: *hardening
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   worker:
     build:
       context: ..
@@ -77,10 +96,13 @@ services:
     environment:
       <<: *db-env
       CLAUDE_CODE_OAUTH_TOKEN_FILE: /run/secrets/claude_code_oauth_token
+      MCP_FEEDS_URL: http://mcp-feeds:8000/mcp
     secrets: [postgres_password, claude_code_oauth_token]
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mcp-feeds:
+        condition: service_healthy
     <<: *hardening
 
   tests:

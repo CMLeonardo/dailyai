@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Sample Atom</title>
+  <id>https://atom.example.com/</id>
+  <updated>2026-10-31T15:00:00Z</updated>
+  <entry>
+    <title>Architecture decision records</title>
+    <link href="https://atom.example.com/adr"/>
+    <id>https://atom.example.com/adr</id>
+    <updated>2026-10-31T15:00:00Z</updated>
+    <author><name>M. Writer</name></author>
+    <content type="html">&lt;p&gt;Atom content body.&lt;/p&gt;</content>
+  </entry>
+</feed>

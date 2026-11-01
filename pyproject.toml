@@ -12,7 +12,7 @@ extend-exclude = ["docs"]
 select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["api", "agents", "tests"]
+known-first-party = ["api", "agents", "feeds_server", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603"]
@@ -20,15 +20,20 @@ known-first-party = ["api", "agents", "tests"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-mypy_path = "apps:."
+mypy_path = "apps:mcp-servers/feeds:."
 explicit_package_bases = true
 exclude = ["apps/api/migrations/versions/"]
 
+[[tool.mypy.overrides]]
+module = ["feedparser"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
-pythonpath = ["apps", "."]
+pythonpath = ["apps", "mcp-servers/feeds", "."]
 testpaths = ["tests"]
-addopts = ["-m", "not live"]
+addopts = ["-m", "not live and not network"]
 markers = [
     "integration: needs a running Postgres (compose network)",
     "live: calls Claude for real and spends Pro quota; run with -m live",
+    "network: reaches real external sites; run with -m network",
 ]

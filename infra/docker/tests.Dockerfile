@@ -11,14 +11,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY apps/api/requirements.txt /tmp/api-requirements.txt
 COPY agents/requirements.txt /tmp/agents-requirements.txt
+COPY mcp-servers/feeds/requirements.txt /tmp/feeds-requirements.txt
 COPY requirements-dev.txt /tmp/dev-requirements.txt
 RUN pip install -r /tmp/api-requirements.txt -r /tmp/agents-requirements.txt \
-        -r /tmp/dev-requirements.txt \
+        -r /tmp/feeds-requirements.txt -r /tmp/dev-requirements.txt \
     && useradd --system --uid 10001 --create-home app
 
 COPY pyproject.toml /app/
 COPY apps /app/apps
 COPY agents /app/agents
+COPY mcp-servers /app/mcp-servers
 COPY config /app/config
 COPY tests /app/tests
 
