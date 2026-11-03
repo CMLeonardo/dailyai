@@ -35,6 +35,7 @@ def test_migration_creates_content_tables_with_unique_url() -> None:
     assert inspector.has_table("sources")
     columns = {c["name"] for c in inspector.get_columns("content_items")}
     assert {"canonical_url", "title_hash", "minutes", "summary_pt", "source_id"} <= columns
+    assert {"excerpt", "relevant", "triaged_at", "summarized_at"} <= columns
     unique_columns = [u["column_names"] for u in inspector.get_unique_constraints("content_items")]
     assert ["canonical_url"] in unique_columns
 

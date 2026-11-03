@@ -287,3 +287,20 @@ def test_claude_usage_of_a_source_is_recorded_in_agent_runs(
         300,
     )
     assert runs["collect"].status == "success"
+
+
+def test_excerpt_keeps_best_text_truncated(sqlite_session_factory: Callable[[], Session]) -> None:
+    page = "palavra " * 1000  # 8000 chars, downloaded page
+    feeds = FakeFeeds({"https://blog.example.com/short": page})
+    plan: dict[str, list[Item] | Exception] = {
+        "blog": [
+            _item("https://blog.example.com/short", "Short", text="teaser only"),
+            _item("https://blog.example.com/full", "Full", text=LONG_TEXT),
+        ]
+    }
+    _run(sqlite_session_factory, [_cfg("blog")], plan, feeds=feeds)
+    with sqlite_session_factory() as session:
+        excerpts = {i.title: i.excerpt for i in session.scalars(select(ContentItem))}
+    assert excerpts["Short"] is not None and excerpts["Short"].startswith("palavra")
+    assert len(excerpts["Short"]) == 4000
+    assert excerpts["Full"] == LONG_TEXT.strip()

@@ -54,6 +54,8 @@ Rodar da raiz do repo (PowerShell). Pré-requisitos: `.env` copiado de `.env.exa
 - Health da API: `docker compose -f infra/docker-compose.yml exec api python -c "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"`
 - Smoke do Agent SDK (gasta cota do Pro): `docker compose -f infra/docker-compose.yml run --rm worker python -m agents.orchestrator.smoke`
 - Coleta de conteúdo (sem IA; fontes em `config/sources.yaml`): `docker compose -f infra/docker-compose.yml run --rm worker python -m agents.orchestrator.collect` (opções: `--since-hours 36`, `--page-limit 60`)
+- Triagem e resumo com Haiku (gasta cota do Pro; lotes e limites em `config/agents.yaml`): `docker compose -f infra/docker-compose.yml run --rm worker python -m agents.orchestrator.enrich` (opção: `--only triage` ou `--only summarizer`)
+- Resultado da triagem: `docker compose -f infra/docker-compose.yml exec db psql -U dailyai -d dailyai -c "select topic, level, count(*), round(avg(score)::numeric,1) as nota from content_items where relevant group by 1, 2 order by 1, 2"`
 - Itens coletados por fonte: `docker compose -f infra/docker-compose.yml exec db psql -U dailyai -d dailyai -c "select s.name, count(*), round(avg(c.minutes),1) as media_min from content_items c join sources s on s.id = c.source_id group by s.name order by s.name"`
 - Consumo registrado: `docker compose -f infra/docker-compose.yml exec db psql -U dailyai -d dailyai -c "select * from agent_runs order by id desc limit 5"`
 - Testes (usam o banco `dailyai_test`, criado automaticamente; não incluem `live` nem `network`): `docker compose -f infra/docker-compose.yml --env-file .env run --rm --build tests`

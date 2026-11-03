@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from agents.common.sources import SourceConfig
+from agents.common.usage import StageUsage as StageUsage  # re-export for collectors
 
 
 @dataclass(frozen=True)
@@ -34,19 +35,6 @@ FeedsClient = ToolClient
 # MCP servers the pipeline talks to, by name.
 FEEDS, YOUTUBE, LINKEDIN = "feeds", "youtube", "linkedin"
 Clients = Mapping[str, ToolClient]
-
-
-@dataclass
-class StageUsage:
-    """Claude usage reported by an MCP tool, recorded by the pipeline in agent_runs."""
-
-    stage: str
-    model: str
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cache_read_tokens: int = 0
-    cache_creation_tokens: int = 0
-    cost_usd: float | None = None
 
 
 class Collector(Protocol):

@@ -14,7 +14,6 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -26,6 +25,7 @@ from agents.collectors.normalize import canonical_url, title_hash
 from agents.collectors.sources import build_collector
 from agents.common.auth import ensure_no_api_billing
 from agents.common.sources import SourceConfig, load_sources
+from agents.common.usage import record_run
 from api.db import get_engine
 from api.log_masking import configure_logging
 from api.models import AgentRun, ContentItem, Source
@@ -36,6 +36,7 @@ STAGE = "collect"
 DEFAULT_SINCE_HOURS = 36  # covers a missed day when the computer was off
 DEFAULT_PAGE_LIMIT = 60  # article pages downloaded per run
 TITLE_DEDUP_DAYS = 30  # same title from another URL within this window = duplicate
+EXCERPT_CHARS = 4000  # text kept for triage and summaries
 
 CollectorFactory = Callable[[SourceConfig, Clients], Collector]
 
@@ -98,45 +99,35 @@ def _is_known(session: Session, url: str, hashed: str, now: datetime) -> bool:
     return session.scalars(query.limit(1)).first() is not None
 
 
-async def _estimate_minutes(
+def _excerpt(text: str) -> str | None:
+    text = text.strip()
+    return text[:EXCERPT_CHARS] if text else None
+
+
+async def _estimate(
     item: Item, cfg: SourceConfig, clients: Clients, budget: _PageBudget
-) -> int | None:
+) -> tuple[int | None, str | None]:
+    """(minutes, excerpt): the best text seen for the item feeds the AI stages later."""
     if item.minutes is not None:  # real duration (videos)
-        return item.minutes
+        return item.minutes, _excerpt(item.text)
     if cfg.default_minutes is not None:
-        return cfg.default_minutes
+        return cfg.default_minutes, _excerpt(item.text)
     text = item.text
     if cfg.fetch_page and is_short(text):
         if budget.remaining <= 0:
-            return None
+            return None, _excerpt(text)
         budget.remaining -= 1
         budget.used += 1
         try:
             data = await clients[FEEDS].call("fetch_article_text", {"url": item.url})
         except Exception as exc:  # one bad page never stops the run
             logger.info("page text unavailable for %s: %s", cfg.name, type(exc).__name__)
-            return None
-        text = str(data.get("text") or "")
-        if not text:
-            return None
-    return reading_minutes(word_count(text))
-
-
-def _record_usage(session: Session, usage: StageUsage, started: datetime) -> None:
-    session.add(
-        AgentRun(
-            stage=usage.stage,
-            model=usage.model,
-            status="success",
-            started_at=started,
-            finished_at=datetime.now(UTC),
-            input_tokens=usage.input_tokens,
-            output_tokens=usage.output_tokens,
-            cache_read_tokens=usage.cache_read_tokens,
-            cache_creation_tokens=usage.cache_creation_tokens,
-            cost_usd=Decimal(str(usage.cost_usd)) if usage.cost_usd is not None else None,
-        )
-    )
+            return None, _excerpt(text)
+        page = str(data.get("text") or "")
+        if not page:
+            return None, _excerpt(text)
+        text = page
+    return reading_minutes(word_count(text)), _excerpt(text)
 
 
 async def collect(
@@ -171,7 +162,9 @@ async def collect(
                 continue
             usage = getattr(collector, "usage", None)
             if isinstance(usage, StageUsage):
-                _record_usage(session, usage, started)
+                record_run(
+                    session, stage=usage.stage, model=usage.model, started=started, usage=usage
+                )
             source_report.fetched = len(items)
             now = datetime.now(UTC)
             for item in items:
@@ -185,6 +178,7 @@ async def collect(
                     continue
                 seen_urls.add(url)
                 seen_hashes.add(hashed)
+                minutes, excerpt = await _estimate(item, cfg, clients, budget)
                 session.add(
                     ContentItem(
                         source_id=sources[cfg.name].id,
@@ -195,7 +189,8 @@ async def collect(
                         published_at=item.published_at,
                         format=item.format,
                         language=cfg.language,
-                        minutes=await _estimate_minutes(item, cfg, clients, budget),
+                        minutes=minutes,
+                        excerpt=excerpt,
                         collected_at=now,
                     )
                 )
