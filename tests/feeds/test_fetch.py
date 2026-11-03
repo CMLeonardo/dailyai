@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from feeds_server.fetch import USER_AGENT, FetchError
-from tests.feeds.helpers import FakeDns, Sleeps, make_fetcher
+from tests.feeds.helpers import FakeDns, FakeNetworkStream, Sleeps, make_fetcher
 
 
 def test_sends_user_agent_and_returns_body() -> None:
@@ -89,3 +89,32 @@ def test_paces_requests_to_the_same_host() -> None:
 
     asyncio.run(twice())
     assert sleeps.calls and sleeps.calls[0] > 2.5
+
+
+def test_dns_rebinding_to_private_peer_is_blocked() -> None:
+    # The pre-check saw a public IP, but the connection landed on a private one.
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, content=b"secret", extensions={"network_stream": FakeNetworkStream("10.0.0.7")}
+        )
+
+    fetcher = make_fetcher(handler, require_peer_check=True)
+    with pytest.raises(FetchError, match="connected to a non-public address"):
+        asyncio.run(fetcher.get("https://rebind.example.com/"))
+
+
+def test_public_peer_is_accepted() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, content=b"ok", extensions={"network_stream": FakeNetworkStream("93.184.216.34")}
+        )
+
+    assert (
+        asyncio.run(make_fetcher(handler, require_peer_check=True).get("https://e.com/")) == b"ok"
+    )
+
+
+def test_unknown_peer_is_refused_by_default() -> None:
+    fetcher = make_fetcher(lambda r: httpx.Response(200, content=b"x"), require_peer_check=True)
+    with pytest.raises(FetchError, match="could not verify"):
+        asyncio.run(fetcher.get("https://example.com/"))

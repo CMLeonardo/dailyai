@@ -1,7 +1,7 @@
 import pytest
 
 from agents.collectors.estimate import is_short, reading_minutes, word_count
-from agents.collectors.normalize import canonical_url, title_hash
+from agents.collectors.normalize import canonical_url, safe_canonical_url, title_hash
 
 
 @pytest.mark.parametrize(
@@ -36,3 +36,23 @@ def test_word_count_and_short_text() -> None:
     assert word_count("Olá, mundo! 3 palavras") == 4
     assert is_short("just a teaser")
     assert not is_short("word " * 200)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com:99999/x",
+        "javascript:alert(1)",
+        "ftp://example.com/x",
+        "https:///no-host",
+        "https://example.com/" + "a" * 1200,
+        None,
+        42,
+    ],
+)
+def test_safe_canonical_url_rejects_unusable(url: object) -> None:
+    assert safe_canonical_url(url) is None
+
+
+def test_safe_canonical_url_accepts_normal() -> None:
+    assert safe_canonical_url("http://www.example.com/a/?utm_x=1") == "https://example.com/a"

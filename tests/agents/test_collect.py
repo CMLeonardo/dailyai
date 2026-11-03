@@ -287,3 +287,82 @@ def test_claude_usage_of_a_source_is_recorded_in_agent_runs(
         300,
     )
     assert runs["collect"].status == "success"
+
+
+def test_excerpt_keeps_best_text_truncated(sqlite_session_factory: Callable[[], Session]) -> None:
+    page = "palavra " * 1000  # 8000 chars, downloaded page
+    feeds = FakeFeeds({"https://blog.example.com/short": page})
+    plan: dict[str, list[Item] | Exception] = {
+        "blog": [
+            _item("https://blog.example.com/short", "Short", text="teaser only"),
+            _item("https://blog.example.com/full", "Full", text=LONG_TEXT),
+        ]
+    }
+    _run(sqlite_session_factory, [_cfg("blog")], plan, feeds=feeds)
+    with sqlite_session_factory() as session:
+        excerpts = {i.title: i.excerpt for i in session.scalars(select(ContentItem))}
+    assert excerpts["Short"] is not None and excerpts["Short"].startswith("palavra")
+    assert len(excerpts["Short"]) == 4000
+    assert excerpts["Full"] == LONG_TEXT.strip()
+
+
+def test_unusable_urls_are_skipped_not_fatal(sqlite_session_factory: Callable[[], Session]) -> None:
+    plan: dict[str, list[Item] | Exception] = {
+        "blog": [
+            _item("https://blog.example.com:99999/bad-port", "Bad port"),
+            _item("javascript:alert(1)", "Script"),
+            _item("ftp://blog.example.com/file", "FTP"),
+            _item("https://blog.example.com/" + "a" * 1200, "Too long"),
+            _item("https://blog.example.com/ok", "Fine"),
+        ]
+    }
+    report = _run(sqlite_session_factory, [_cfg("blog")], plan)
+    (source,) = report.sources
+    assert (source.stored, source.invalid, source.error) == (1, 4, None)
+
+
+def test_storage_failure_rolls_back_only_that_source(
+    sqlite_session_factory: Callable[[], Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agents.orchestrator import collect as collect_module
+
+    original = collect_module._estimate
+
+    async def flaky(item: Item, *args: Any) -> Any:
+        if item.source_name == "broken":
+            raise RuntimeError("db constraint")
+        return await original(item, *args)
+
+    monkeypatch.setattr(collect_module, "_estimate", flaky)
+    plan: dict[str, list[Item] | Exception] = {
+        "broken": [_item("https://broken.example.com/a", "Broken A", source="broken")],
+        "blog": [_item("https://blog.example.com/b", "Blog B")],
+    }
+    report = _run(sqlite_session_factory, [_cfg("broken"), _cfg("blog")], plan)
+
+    assert report.failed == ["broken"]
+    with sqlite_session_factory() as session:
+        titles = [i.title for i in session.scalars(select(ContentItem))]
+    assert titles == ["Blog B"]
+
+
+def test_unexpected_error_marks_the_run_as_failed(
+    sqlite_session_factory: Callable[[], Session],
+) -> None:
+    def factory(cfg: SourceConfig, clients: Clients) -> Collector:
+        raise KeyError("no client for this source type")
+
+    with pytest.raises(KeyError):
+        asyncio.run(
+            collect(
+                sqlite_session_factory,
+                {FEEDS: FakeFeeds()},
+                [_cfg("blog")],
+                SINCE,
+                collector_factory=factory,
+            )
+        )
+    with sqlite_session_factory() as session:
+        run = session.scalars(select(AgentRun)).one()
+    assert (run.status, run.error) == ("error", "aborted:KeyError")
+    assert run.finished_at is not None

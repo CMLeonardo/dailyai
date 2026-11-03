@@ -12,7 +12,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.models.base import Base
 
@@ -36,6 +36,7 @@ class ContentItem(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True)
+    source: Mapped[Source] = relationship()
     canonical_url: Mapped[str] = mapped_column(String(1000), unique=True)
     title_hash: Mapped[str] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(500))
@@ -46,8 +47,14 @@ class ContentItem(Base):
     # Estimated consumption time; None when no reliable text was available.
     minutes: Mapped[int | None] = mapped_column(Integer)
     collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
-    # Filled by the AI stages (triage, summarizer) in later slices.
+    # Text used by the AI stages: downloaded page, feed text or video description (truncated).
+    excerpt: Mapped[str | None] = mapped_column(Text)
+    # Filled by the triage stage (Haiku).
+    relevant: Mapped[bool | None] = mapped_column(Boolean)
     topic: Mapped[str | None] = mapped_column(String(50))
     level: Mapped[str | None] = mapped_column(String(20))
     score: Mapped[float | None] = mapped_column(Float)
+    triaged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Filled by the summarizer stage (Haiku), in Portuguese.
     summary_pt: Mapped[str | None] = mapped_column(Text)
+    summarized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

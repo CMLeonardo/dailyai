@@ -44,3 +44,18 @@ def test_invalid_stage_is_rejected(tmp_path: Path, stage_body: str, message: str
     path = _write(tmp_path, f"stages:\n  smoke: {stage_body}\n{stages}\n")
     with pytest.raises(AgentsConfigError, match=message):
         load_agents_config(path)
+
+
+def test_batch_size_is_optional_and_validated(tmp_path: Path) -> None:
+    config = load_agents_config()
+    assert config["triage"].batch_size == 25
+    assert config["smoke"].batch_size is None
+    stages = "\n".join(
+        f"  {name}: {{model: claude-haiku-5-5, max_turns: 1, max_items: null}}"
+        for name in REQUIRED_STAGES
+        if name != "smoke"
+    )
+    smoke = "  smoke: {model: claude-haiku-5-5, max_turns: 1, max_items: null, batch_size: 0}"
+    path = _write(tmp_path, f"stages:\n{smoke}\n{stages}\n")
+    with pytest.raises(AgentsConfigError, match="batch_size"):
+        load_agents_config(path)
