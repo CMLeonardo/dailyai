@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
 
-from agents.common.sources import SourceConfig
+from agents.common.sources import FORMATS, SourceConfig
 from agents.common.usage import StageUsage as StageUsage  # re-export for collectors
 
 
@@ -52,10 +52,21 @@ def item_from_raw(raw: Mapping[str, Any], source: SourceConfig) -> Item:
         author=(str(raw["author"])[:200] if raw.get("author") else None),
         published_at=datetime.fromisoformat(published) if published else None,
         text=str(raw.get("text") or ""),
-        format=str(raw.get("format") or source.format),
+        format=raw["format"] if raw.get("format") in FORMATS else source.format,
         source_name=source.name,
         minutes=int(minutes)
         if isinstance(minutes, int) and not isinstance(minutes, bool)
         else None,
         extra=dict(raw.get("extra") or {}),
     )
+
+
+def items_from_raw(raws: Any, source: SourceConfig) -> list[Item]:
+    """Items from an MCP tool result; malformed entries are skipped, not fatal."""
+    items: list[Item] = []
+    for raw in raws if isinstance(raws, list) else []:
+        try:
+            items.append(item_from_raw(raw, source))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return items

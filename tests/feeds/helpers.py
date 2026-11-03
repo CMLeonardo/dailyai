@@ -37,6 +37,7 @@ def make_fetcher(
     dns: FakeDns | None = None,
     sleeps: Sleeps | None = None,
     max_bytes: int = 5 * 1024 * 1024,
+    require_peer_check: bool = False,  # MockTransport has no network stream
 ) -> SafeFetcher:
     return SafeFetcher(
         client=new_client(httpx.MockTransport(handler)),
@@ -44,6 +45,7 @@ def make_fetcher(
         max_bytes=max_bytes,
         host_min_interval={},
         sleep=sleeps or Sleeps(),
+        require_peer_check=require_peer_check,
     )
 
 
@@ -55,3 +57,13 @@ def routes(table: Mapping[str, httpx.Response]) -> Callable[[httpx.Request], htt
         return table.get(key, httpx.Response(404))
 
     return handler
+
+
+class FakeNetworkStream:
+    """Mimics httpcore's network stream extension: reports the connected peer."""
+
+    def __init__(self, address: str) -> None:
+        self.address = address
+
+    def get_extra_info(self, info: str) -> object:
+        return (self.address, 443) if info == "server_addr" else None

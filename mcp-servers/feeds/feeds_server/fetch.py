@@ -37,6 +37,15 @@ def _is_public(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
+def peer_address(response: httpx.Response) -> str | None:
+    """IP the connection actually went to (httpcore's network stream), if known."""
+    stream = response.extensions.get("network_stream")
+    if stream is None:
+        return None
+    addr = stream.get_extra_info("server_addr")
+    return str(addr[0]) if addr else None
+
+
 @dataclass
 class SafeFetcher:
     client: httpx.AsyncClient
@@ -44,6 +53,10 @@ class SafeFetcher:
     max_bytes: int = MAX_BYTES
     host_min_interval: Mapping[str, float] = field(default_factory=lambda: dict(HOST_MIN_INTERVAL))
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+    # The pre-check resolves DNS separately from the connection, so a rebinding DNS could
+    # pass it and then connect to a private IP. The connected peer is checked too; a
+    # response without a known peer is refused unless explicitly allowed (mock transports).
+    require_peer_check: bool = True
     _last_request: dict[str, float] = field(default_factory=dict)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
 
@@ -62,6 +75,15 @@ class SafeFetcher:
         if not addresses or not all(_is_public(a) for a in addresses):
             raise FetchError("host resolves to a non-public address")
         return parts.hostname
+
+    def _check_peer(self, response: httpx.Response) -> None:
+        peer = peer_address(response)
+        if peer is None:
+            if self.require_peer_check:
+                raise FetchError("could not verify the connected address")
+            return
+        if not _is_public(peer):
+            raise FetchError("connected to a non-public address")
 
     async def _pace(self, host: str) -> None:
         interval = self.host_min_interval.get(host, DEFAULT_MIN_INTERVAL)
@@ -90,6 +112,7 @@ class SafeFetcher:
             async with lock:
                 await self._pace(host)
                 async with self.client.stream("GET", current) as response:
+                    self._check_peer(response)
                     if response.is_redirect and "location" in response.headers:
                         current = urljoin(current, response.headers["location"])
                         continue

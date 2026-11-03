@@ -13,7 +13,7 @@ from agents.collectors.base import (
     Item,
     StageUsage,
     ToolClient,
-    item_from_raw,
+    items_from_raw,
 )
 from agents.common.config import StageConfig, load_agents_config
 from agents.common.sources import SourceConfig
@@ -36,7 +36,7 @@ class RssCollector:
                 "max_items": self.source.max_items,
             },
         )
-        return [item_from_raw(raw, self.source) for raw in data["items"]]
+        return items_from_raw(data.get("items"), self.source)
 
 
 @dataclass
@@ -54,7 +54,7 @@ class HackerNewsCollector:
                 "max_items": self.source.max_items,
             },
         )
-        return [item_from_raw(raw, self.source) for raw in data["items"]]
+        return items_from_raw(data.get("items"), self.source)
 
 
 @dataclass
@@ -71,7 +71,7 @@ class DevtoCollector:
                 "max_items": self.source.max_items,
             },
         )
-        return [item_from_raw(raw, self.source) for raw in data["items"]]
+        return items_from_raw(data.get("items"), self.source)
 
 
 @dataclass
@@ -91,7 +91,7 @@ class YouTubeCollector:
             },
         )
         self.quota_units = int(data.get("quota_units") or 0)
-        return [item_from_raw(raw, self.source) for raw in data["items"]]
+        return items_from_raw(data.get("items"), self.source)
 
 
 @dataclass
@@ -124,7 +124,7 @@ class LinkedInCollector:
             cache_creation_tokens=int(usage.get("cache_creation_tokens") or 0),
             cost_usd=data.get("cost_usd"),
         )
-        return [item_from_raw(raw, self.source) for raw in data["items"]]
+        return items_from_raw(data.get("items"), self.source)
 
 
 def build_collector(source: SourceConfig, clients: Clients) -> Collector:

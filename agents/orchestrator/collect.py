@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from agents.collectors.base import FEEDS, Clients, Collector, Item, StageUsage
 from agents.collectors.estimate import is_short, reading_minutes, word_count
 from agents.collectors.mcp_client import connect_all
-from agents.collectors.normalize import canonical_url, title_hash
+from agents.collectors.normalize import safe_canonical_url, title_hash
 from agents.collectors.sources import build_collector
 from agents.common.auth import ensure_no_api_billing
 from agents.common.sources import SourceConfig, load_sources
@@ -47,6 +47,7 @@ class SourceReport:
     fetched: int = 0
     stored: int = 0
     duplicates: int = 0
+    invalid: int = 0  # items dropped for an unusable URL
     error: str | None = None
 
 
@@ -130,6 +131,71 @@ async def _estimate(
     return reading_minutes(word_count(text)), _excerpt(text)
 
 
+async def _store_items(
+    session: Session,
+    items: Sequence[Item],
+    *,
+    cfg: SourceConfig,
+    source_id: int,
+    clients: Clients,
+    budget: _PageBudget,
+    report: SourceReport,
+    seen_urls: set[str],
+    seen_hashes: set[str],
+) -> tuple[set[str], set[str]]:
+    """Adds this source's new items to the session; returns their URLs and title hashes."""
+    new_urls: set[str] = set()
+    new_hashes: set[str] = set()
+    now = datetime.now(UTC)
+    for item in items:
+        url = safe_canonical_url(item.url)
+        if url is None:  # untrusted input that can't be stored: skip, never abort
+            report.invalid += 1
+            continue
+        hashed = title_hash(item.title)
+        if (
+            url in seen_urls
+            or url in new_urls
+            or hashed in seen_hashes
+            or hashed in new_hashes
+            or _is_known(session, url, hashed, now)
+        ):
+            report.duplicates += 1
+            continue
+        new_urls.add(url)
+        new_hashes.add(hashed)
+        minutes, excerpt = await _estimate(item, cfg, clients, budget)
+        session.add(
+            ContentItem(
+                source_id=source_id,
+                canonical_url=url,
+                title_hash=hashed,
+                title=item.title,
+                author=item.author,
+                published_at=item.published_at,
+                format=item.format,
+                language=cfg.language,
+                minutes=minutes,
+                excerpt=excerpt,
+                collected_at=now,
+            )
+        )
+        report.stored += 1
+    return new_urls, new_hashes
+
+
+def _abort_run(session: Session, run: AgentRun, exc: BaseException) -> None:
+    """Marks the collect run as failed when something unexpected escapes the loop."""
+    try:
+        session.rollback()
+        run.status = "error"
+        run.error = f"aborted:{type(exc).__name__}"[:200]
+        run.finished_at = datetime.now(UTC)
+        session.commit()
+    except Exception:  # the database itself may be the problem
+        logger.exception("could not mark collect run %s as failed", run.id)
+
+
 async def collect(
     session_factory: Callable[[], Session],
     clients: Clients,
@@ -149,53 +215,49 @@ async def collect(
         seen_urls: set[str] = set()
         seen_hashes: set[str] = set()
 
-        for cfg in (c for c in configs if c.active):
-            source_report = SourceReport(name=cfg.name)
-            report.sources.append(source_report)
-            started = datetime.now(UTC)
-            collector = collector_factory(cfg, clients)
-            try:
-                items = await collector.fetch(since)
-            except Exception as exc:  # a failing source never stops the others
-                source_report.error = type(exc).__name__
-                logger.warning("source %s failed: %s: %s", cfg.name, type(exc).__name__, exc)
-                continue
-            usage = getattr(collector, "usage", None)
-            if isinstance(usage, StageUsage):
-                record_run(
-                    session, stage=usage.stage, model=usage.model, started=started, usage=usage
-                )
-            source_report.fetched = len(items)
-            now = datetime.now(UTC)
-            for item in items:
-                url, hashed = canonical_url(item.url), title_hash(item.title)
-                if (
-                    url in seen_urls
-                    or hashed in seen_hashes
-                    or _is_known(session, url, hashed, now)
-                ):
-                    source_report.duplicates += 1
+        try:
+            for cfg in (c for c in configs if c.active):
+                source_report = SourceReport(name=cfg.name)
+                report.sources.append(source_report)
+                started = datetime.now(UTC)
+                collector = collector_factory(cfg, clients)
+                try:
+                    items = await collector.fetch(since)
+                except Exception as exc:  # a failing source never stops the others
+                    source_report.error = type(exc).__name__
+                    logger.warning("source %s failed: %s: %s", cfg.name, type(exc).__name__, exc)
                     continue
-                seen_urls.add(url)
-                seen_hashes.add(hashed)
-                minutes, excerpt = await _estimate(item, cfg, clients, budget)
-                session.add(
-                    ContentItem(
-                        source_id=sources[cfg.name].id,
-                        canonical_url=url,
-                        title_hash=hashed,
-                        title=item.title,
-                        author=item.author,
-                        published_at=item.published_at,
-                        format=item.format,
-                        language=cfg.language,
-                        minutes=minutes,
-                        excerpt=excerpt,
-                        collected_at=now,
+                usage = getattr(collector, "usage", None)
+                if isinstance(usage, StageUsage):
+                    record_run(
+                        session, stage=usage.stage, model=usage.model, started=started, usage=usage
                     )
-                )
-                source_report.stored += 1
-            session.commit()
+                    session.commit()
+                source_report.fetched = len(items)
+                try:
+                    new_urls, new_hashes = await _store_items(
+                        session,
+                        items,
+                        cfg=cfg,
+                        source_id=sources[cfg.name].id,
+                        clients=clients,
+                        budget=budget,
+                        report=source_report,
+                        seen_urls=seen_urls,
+                        seen_hashes=seen_hashes,
+                    )
+                    session.commit()
+                except Exception as exc:  # e.g. a DB constraint: drop this source's batch only
+                    session.rollback()
+                    source_report.error = type(exc).__name__
+                    source_report.stored = 0
+                    logger.warning("source %s not stored: %s", cfg.name, type(exc).__name__)
+                    continue
+                seen_urls |= new_urls
+                seen_hashes |= new_hashes
+        except BaseException as exc:
+            _abort_run(session, run, exc)
+            raise
 
         report.pages_fetched = budget.used
         ok = any(s.error is None for s in report.sources)
@@ -228,11 +290,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     report = asyncio.run(_run(_parse_args(argv)))
     for s in report.sources:
         logger.info(
-            "source %-24s fetched=%-3d stored=%-3d duplicates=%-3d error=%s",
+            "source %-24s fetched=%-3d stored=%-3d duplicates=%-3d invalid=%-2d error=%s",
             s.name,
             s.fetched,
             s.stored,
             s.duplicates,
+            s.invalid,
             s.error,
         )
     logger.info(
