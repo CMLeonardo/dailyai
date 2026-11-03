@@ -42,6 +42,16 @@ def test_migration_creates_content_tables_with_unique_url() -> None:
 
 @pytest.mark.integration
 @pytest.mark.usefixtures("require_db")
+def test_migration_creates_users_and_digests() -> None:
+    inspector = inspect(get_engine())
+    assert {"users", "digests", "digest_items"} <= set(inspector.get_table_names())
+    unique = [u["column_names"] for u in inspector.get_unique_constraints("digests")]
+    assert ["user_id", "date"] in unique
+    assert {"user_id"} <= {c["name"] for c in inspector.get_columns("digests")}
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("require_db")
 def test_migrations_downgrade_and_upgrade_roundtrip() -> None:
     config = alembic_config()
     command.downgrade(config, "base")

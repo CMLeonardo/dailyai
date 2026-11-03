@@ -8,6 +8,7 @@ from alembic.config import Config
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from api.config import Settings
 from api.db import check_db, get_engine
@@ -67,6 +68,9 @@ def pg_session_factory(require_db: None) -> Iterator[Callable[[], Session]]:
 
 @pytest.fixture
 def sqlite_session_factory() -> Callable[[], Session]:
-    engine = create_engine("sqlite://")
+    # One shared connection: the FastAPI TestClient runs the app in another thread.
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
     Base.metadata.create_all(engine)
     return sessionmaker(engine, expire_on_commit=False)

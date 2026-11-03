@@ -1,10 +1,12 @@
 """Database engine and connectivity check."""
 
 import logging
+from collections.abc import Iterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from api.config import Settings
 
@@ -26,3 +28,9 @@ def check_db() -> bool:
         logger.warning("database check failed: %s", type(exc).__name__)
         return False
     return True
+
+
+def get_session() -> Iterator[Session]:
+    """FastAPI dependency: one session per request."""
+    with Session(get_engine()) as session:
+        yield session
