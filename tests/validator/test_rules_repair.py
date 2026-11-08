@@ -177,7 +177,47 @@ def test_repair_property_on_random_pools() -> None:
 
 
 def test_mix_ignores_formats_that_cannot_fit() -> None:
-    # A 27-minute video alone would be over 40% of any pill (max 60 min).
-    c = pool(*(cand(10, topic=t) for t in ("a", "b", "c", "d")), cand(27, fmt="video"))
+    # A 45-minute video is longer than an anchor (40 min): it can never fit.
+    c = pool(*(cand(10, topic=t) for t in ("a", "b", "c", "d")), cand(45, fmt="video"))
     text_ids = [i for i, x in c.items() if x.format == "text"]
     assert validate(text_ids, c) == []
+
+
+def test_anchor_is_exempt_from_topic_share() -> None:
+    # 35-minute talk = 64% of 55 min, allowed as the single anchor.
+    c = pool(cand(35, topic="a", fmt="video"), cand(10, topic="b"), cand(10, topic="c"))
+    assert validate(list(c), c) == []
+
+
+def test_two_anchors_are_rejected() -> None:
+    c = pool(cand(28, topic="a", fmt="video"), cand(28, topic="b", fmt="paper"))
+    assert "anchors" in codes(list(c), c)
+
+
+def test_no_other_item_may_share_the_anchor_topic() -> None:
+    c = pool(cand(30, topic="a", fmt="video"), cand(8, topic="a"), cand(10, topic="b"))
+    assert "anchor_topic" in codes(list(c), c)
+
+
+def test_items_over_40_minutes_never_fit() -> None:
+    c = pool(cand(45, topic="a", fmt="video"), cand(10, topic="b"))
+    assert "too_long_item" in codes(list(c), c)
+
+
+def test_other_topics_still_limited_with_an_anchor() -> None:
+    # Anchor 25 (a) + 20 (b) + 5 (c): b has 20/50 = 40% (ok); make b 22 -> 22/52 > 40%.
+    c = pool(cand(25, topic="a", fmt="video"), cand(22, topic="b"), cand(5, topic="c"))
+    assert "topic_share" in codes(list(c), c)
+
+
+def test_repair_can_build_an_anchor_pill() -> None:
+    c = pool(
+        cand(35, topic="a", fmt="video", score=10),
+        cand(9, topic="b", score=8),
+        cand(8, topic="c", score=7),
+        cand(8, topic="a", score=6),  # same topic as the anchor: must be left out
+    )
+    fixed = repair([], c)
+    assert fixed is not None
+    assert hard_violations(fixed, c) == []
+    assert any(c[i].minutes == 35 for i in fixed)

@@ -1,5 +1,9 @@
 """Pill rules (CLAUDE.md "Regras de negócio que não podem quebrar" + negocio.md mix).
 
+Anchor exception (ADR 0003): with a 60-minute cap and a 40% topic share, no item over 24
+minutes could ever fit. One "anchor" item of 25-40 minutes (usually a talk or a paper) is
+allowed per pill; it is exempt from the topic share, and no other item may share its topic.
+
 Hard rules must always hold. Soft rules ("pelo menos um vídeo e dois textos, quando houver
 material bom") are requested from the curator and pursued by the repair, but never make a
 pill fail on their own.
@@ -17,9 +21,11 @@ MAX_TOPIC_SHARE = 0.40
 MAX_PER_SOURCE = 2
 MAX_PAPERS = 1
 MIN_VIDEOS = 1
-# Consequence of the two rules above: a single item longer than this can never fit
-# (it alone would exceed 40% of even a 60-minute pill).
+# Longest regular item: anything longer alone exceeds 40% of even a 60-minute pill.
 MAX_ITEM_MINUTES = int(MAX_TOPIC_SHARE * MAX_MINUTES)
+# Longest anchor item (at most one per pill, exempt from the topic share; ADR 0003).
+ANCHOR_MAX_MINUTES = 40
+MAX_ANCHORS = 1
 MIN_TEXTS = 2
 
 
@@ -54,10 +60,31 @@ def validate(ids: Sequence[int], candidates: Mapping[int, Candidate]) -> list[Vi
     if total > MAX_MINUTES:
         violations.append(Violation("too_long", f"total is {total} min; must be at most 60"))
 
+    anchors = [c for c in chosen if is_anchor(c)]
+    for c in chosen:
+        if c.minutes > ANCHOR_MAX_MINUTES:
+            violations.append(
+                Violation("too_long_item", f"item {c.id} has {c.minutes} min; at most 40")
+            )
+    if len(anchors) > MAX_ANCHORS:
+        violations.append(
+            Violation("anchors", f"{len(anchors)} items over 24 min; at most 1 (the anchor)")
+        )
+    anchor_topic = anchors[0].topic if len(anchors) == 1 else None
+    if anchor_topic is not None and sum(1 for c in chosen if c.topic == anchor_topic) > 1:
+        violations.append(
+            Violation(
+                "anchor_topic",
+                f"no other item may share topic {anchor_topic} with the anchor item",
+            )
+        )
+
     topic_minutes: Counter[str] = Counter()
     for c in chosen:
         topic_minutes[c.topic] += c.minutes
     for topic, minutes in topic_minutes.items():
+        if topic == anchor_topic:
+            continue  # the anchor is exempt from the topic share
         if total and minutes / total > MAX_TOPIC_SHARE:
             violations.append(
                 Violation(
@@ -91,8 +118,12 @@ def validate(ids: Sequence[int], candidates: Mapping[int, Candidate]) -> list[Vi
     return violations
 
 
+def is_anchor(candidate: Candidate) -> bool:
+    return MAX_ITEM_MINUTES < candidate.minutes <= ANCHOR_MAX_MINUTES
+
+
 def fits_in_a_pill(candidate: Candidate) -> bool:
-    return candidate.minutes <= MAX_ITEM_MINUTES
+    return candidate.minutes <= ANCHOR_MAX_MINUTES
 
 
 def hard_violations(ids: Sequence[int], candidates: Mapping[int, Candidate]) -> list[Violation]:

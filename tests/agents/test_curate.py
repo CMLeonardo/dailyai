@@ -160,8 +160,8 @@ def test_valid_curator_answer_becomes_the_pill(
     assert [di.position for di in digest.items] == [1, 2, 3, 4]
     assert digest.items[0].reason == "Porque Agents in production importa hoje."
     assert len(fake.curator_prompts) == 1
-    papers = {ids["Big paper"], ids["Second paper"]}  # 30 min: can never fit (40% rule)
-    assert {c["id"] for c in fake.curator_prompts[0]["candidates"]} == set(ids.values()) - papers
+    # 30-minute papers fit as anchors (ADR 0003): every candidate is offered.
+    assert {c["id"] for c in fake.curator_prompts[0]["candidates"]} == set(ids.values())
     with sqlite_session_factory() as session:
         stages = [r.stage for r in session.scalars(select(AgentRun).order_by(AgentRun.id))]
     assert stages == ["curator", "opening"]
@@ -304,12 +304,57 @@ def test_digest_unique_per_user_and_day_in_postgres(
             session.flush()
 
 
-def test_items_that_can_never_fit_are_not_offered(
+def test_items_over_40_minutes_are_not_offered(
     sqlite_session_factory: Callable[[], Session],
 ) -> None:
     ids = _seed(sqlite_session_factory)
+    with sqlite_session_factory() as session:
+        source = Source(
+            type="youtube",
+            name="yt-long",
+            url="https://yt.example.com",
+            language="en",
+            active=True,
+            weight=1.0,
+            max_items=3,
+        )
+        session.add(source)
+        session.flush()
+        long_talk = ContentItem(
+            source_id=source.id,
+            canonical_url="https://example.com/long",
+            title_hash="hl",
+            title="Two-hour keynote",
+            format="video",
+            language="en",
+            minutes=68,
+            collected_at=NOW,
+            relevant=True,
+            topic="ai_agents",
+            level="advanced",
+            score=10.0,
+            triaged_at=NOW,
+            summary_pt="Resumo.",
+            summarized_at=NOW,
+        )
+        session.add(long_talk)
+        session.commit()
+        long_id = long_talk.id
     fake = FakeClaude(lambda data: {"items": _good_choice(ids)})
     _run(sqlite_session_factory, fake)
     offered = {c["id"] for c in fake.curator_prompts[0]["candidates"]}
-    assert ids["Big paper"] not in offered and ids["Second paper"] not in offered  # 30 min
-    assert ids["Architecture talk"] in offered  # 14-minute video fits
+    assert long_id not in offered
+    assert ids["Big paper"] in offered  # 30 min: a valid anchor
+
+
+def test_anchor_pill_from_the_curator_is_accepted(
+    sqlite_session_factory: Callable[[], Session],
+) -> None:
+    ids = _seed(sqlite_session_factory)
+    # anchor paper 30 + video 14 + two texts of other topics (6 + 7) = 57 min
+    picks = ["Big paper", "Architecture talk", "Daily dev tools", "Spec-driven development"]
+    fake = FakeClaude(
+        lambda data: {"items": [{"id": ids[p], "reason_pt": f"Por {p}."} for p in picks]}
+    )
+    (result,) = _run(sqlite_session_factory, fake)
+    assert (result.status, result.method, result.total_minutes) == ("ready", "curator", 57)

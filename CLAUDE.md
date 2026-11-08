@@ -32,7 +32,7 @@ A especificação completa está em `docs/negocio/negocio.md` e `docs/tecnico/te
 
 ## Regras de negócio que não podem quebrar
 
-- Pílula: soma estimada entre 30 e 60 min; texto a ~230 palavras/min; vídeo pela duração real; no máximo 40% do tempo num tema e 2 itens por fonte; no máximo 1 paper por dia; nada repetido de pílulas anteriores.
+- Pílula: soma estimada entre 30 e 60 min; texto a ~230 palavras/min; vídeo pela duração real; no máximo 40% do tempo num tema e 2 itens por fonte; no máximo 1 paper por dia; nada repetido de pílulas anteriores. Exceção: até 1 item âncora (25–40 min) por pílula, isento dos 40%, sem outro item do mesmo tema (ADR 0003).
 - Ofensiva: dia válido = soma das sessões do dia >= 15 min. 1º e 2º dia seguidos sem estudo congelam; o 3º zera. Recorde e histórico nunca são apagados. Sessão atravessando a meia-noite conta no dia em que começou; sessão aberta fecha sozinha após 4 h.
 - Push diário às 9h no fuso do usuário, com mensagem conforme o estado da ofensiva.
 

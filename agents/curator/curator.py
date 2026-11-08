@@ -20,13 +20,13 @@ from agents.common.config import StageConfig
 from agents.common.usage import record_run
 from agents.curator.candidates import Candidate
 from agents.validator.repair import repair
-from agents.validator.rules import MAX_ITEM_MINUTES, Violation, fits_in_a_pill, validate
+from agents.validator.rules import ANCHOR_MAX_MINUTES, Violation, fits_in_a_pill, validate
 from api.labels import topic_label
 
 logger = logging.getLogger("dailyai.curator")
 
 STAGE = "curator"
-PROMPT = "curator_v1.md"
+PROMPT = "curator_v2.md"
 MAX_ATTEMPTS = 3  # first answer + 2 reprocessings
 MAX_REASON_CHARS = 200
 
@@ -104,8 +104,8 @@ async def curate(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> Selection | None:
     too_long = [c for c in candidates if not fits_in_a_pill(c)]
-    if too_long:  # they can never satisfy the topic-share rule; don't offer them
-        logger.info("%s candidates over %s min left out", len(too_long), MAX_ITEM_MINUTES)
+    if too_long:  # longer than an anchor: they can never fit; don't offer them
+        logger.info("%s candidates over %s min left out", len(too_long), ANCHOR_MAX_MINUTES)
         candidates = [c for c in candidates if fits_in_a_pill(c)]
     by_id = {c.id: c for c in candidates}
     system_prompt = load_prompt(PROMPT)
