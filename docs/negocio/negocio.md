@@ -46,7 +46,7 @@ Regras de montagem:
 
 1. **Tempo**: a soma das durações estimadas fica entre 30 e 60 min. Texto conta a \~230 palavras/min; vídeo conta pela duração real.
 2. **Mistura de formatos**: pelo menos um vídeo e pelo menos dois textos por dia, quando houver material bom.
-3. **Diversidade**: no máximo 40% do tempo num único tema e no máximo 2 itens da mesma fonte.
+3. **Diversidade**: no máximo 40% do tempo num único tema e no máximo 2 itens da mesma fonte. Exceção: um item âncora por pílula (palestra ou paper de 25 a 40 min) pode passar dos 40%, desde que nenhum outro item seja do mesmo tema (ver ADR 0003).
 4. **Sem repetição**: nada que já apareceu numa pílula anterior entra de novo.
 5. **Idioma**: fontes em português e inglês; todo resumo e título explicativo em português.
 6. **Papers**: no máximo 1 paper acadêmico por dia, por ser leitura pesada.
