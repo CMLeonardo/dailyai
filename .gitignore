@@ -25,3 +25,9 @@ node_modules/
 Thumbs.db
 .idea/
 .vscode/
+
+# Next.js
+apps/web/next-env.d.ts
+apps/web/*.tsbuildinfo
+apps/web/test-results/
+apps/web/playwright-report/

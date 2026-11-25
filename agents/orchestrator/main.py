@@ -1,8 +1,10 @@
-"""Worker entrypoint. Refuses to start if paid-API credentials are present.
+"""Worker entrypoint: schedules the daily pipeline (see scheduler.py).
 
-The app must run on the Claude Pro subscription (CLAUDE_CODE_OAUTH_TOKEN).
+Refuses to start if paid-API credentials are present: the app must run on the Claude Pro
+subscription (CLAUDE_CODE_OAUTH_TOKEN).
 """
 
+import asyncio
 import logging
 import os
 import signal
@@ -19,7 +21,10 @@ logger = logging.getLogger("dailyai.worker")
 def run(stop_event: threading.Event) -> None:
     ensure_no_api_billing()
     logger.info("ok")
-    stop_event.wait()
+    if not stop_event.is_set():
+        from agents.orchestrator.scheduler import serve  # heavy imports only when serving
+
+        asyncio.run(serve(stop_event))
     logger.info("stopping")
 
 

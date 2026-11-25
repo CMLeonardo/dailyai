@@ -1,7 +1,7 @@
 name: dailyai
 
-# No service publishes ports: db and api are reachable only inside the compose network.
-# External access will come later through Tailscale.
+# Only `web` publishes a port, and only on the host loopback (127.0.0.1:3000): it is reached
+# from the phone through `tailscale serve` (HTTPS, tailnet only). db and api stay internal.
 
 x-db-env: &db-env
   POSTGRES_HOST: db
@@ -66,6 +66,35 @@ services:
         - -c
         - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
       interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # PWA (Next.js). Reads the pill from the API inside the network; never exposed to the LAN.
+  web:
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+      TZ: ${TZ:-America/Sao_Paulo}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1001,gid=1001
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/manifest.webmanifest').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
       timeout: 5s
       retries: 5
 
@@ -168,6 +197,41 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # --- Web E2E (profile e2e): the PWA against a stub API, driven by Playwright. ---
+  e2e-stub:
+    profiles: [e2e]
+    image: python:3.12-slim
+    command: ["python", "-I", "/stub/server.py"]
+    volumes:
+      - ../apps/web/e2e/stub:/stub:ro
+    read_only: true
+
+  web-e2e:
+    profiles: [e2e]
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+    environment:
+      API_URL: http://e2e-stub:8080
+    depends_on: [e2e-stub]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1001,gid=1001
+
+  e2e:
+    profiles: [e2e]
+    build:
+      context: ..
+      dockerfile: infra/docker/e2e.Dockerfile
+    # Shares web-e2e's network namespace: the app is http://localhost:3000, a secure context,
+    # so the browser enables the service worker exactly as on the phone (HTTPS).
+    network_mode: "service:web-e2e"
+    environment:
+      BASE_URL: http://localhost:3000
+      STUB_URL: http://e2e-stub:8080
+    depends_on: [web-e2e]
 
 secrets:
   postgres_password:

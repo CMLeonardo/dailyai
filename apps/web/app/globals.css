@@ -1,0 +1,157 @@
+:root {
+  --bg: #f7f5f0;
+  --card: #ffffff;
+  --text: #1c1d21;
+  --muted: #5d606a;
+  --accent: #2f5bd3;
+  --accent-text: #ffffff;
+  --border: #e4e1d8;
+  --badge: #efece4;
+  --topic: #e3ebff;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161a;
+    --card: #1d2026;
+    --text: #e9eaee;
+    --muted: #a3a7b3;
+    --accent: #7c9cff;
+    --accent-text: #0e1220;
+    --border: #2c3038;
+    --badge: #2a2e36;
+    --topic: #26324f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+.page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+
+.header {
+  margin-bottom: 16px;
+}
+
+.brand {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.day {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+  line-height: 1.2;
+  text-transform: capitalize;
+}
+
+.total {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.opening {
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border-left: 4px solid var(--accent);
+  background: var(--card);
+  border-radius: 8px;
+}
+
+.items {
+  display: grid;
+  gap: 14px;
+}
+
+.item {
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--badge);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.badge.topic {
+  background: var(--topic);
+  color: var(--text);
+}
+
+.item-title {
+  margin: 10px 0 2px;
+  font-size: 1.1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.item-source {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.item-summary {
+  margin: 0 0 8px;
+}
+
+.item-reason {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.open {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 44px;
+}
+
+.empty {
+  margin-top: 48px;
+  text-align: center;
+}
+
+.empty h1 {
+  font-size: 1.3rem;
+}
+
+.empty p {
+  color: var(--muted);
+}

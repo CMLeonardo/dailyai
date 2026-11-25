@@ -71,3 +71,26 @@ def load_agents_config(path: str | Path | None = None) -> dict[str, StageConfig]
     if missing:
         raise AgentsConfigError(f"agents.yaml is missing stages: {', '.join(missing)}")
     return {name: _parse_stage(name, raw) for name, raw in stages.items()}
+
+
+DEFAULT_PIPELINE_HOUR = 5
+
+
+@dataclass(frozen=True)
+class ScheduleConfig:
+    pipeline_hour: int = DEFAULT_PIPELINE_HOUR  # local hour (user's timezone) of the daily run
+
+
+def load_schedule_config(path: str | Path | None = None) -> ScheduleConfig:
+    path = Path(path or os.environ.get("AGENTS_CONFIG") or DEFAULT_PATH)
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    raw = data.get("schedule") or {}
+    if not isinstance(raw, dict):
+        raise AgentsConfigError("'schedule' must be a mapping")
+    unknown = raw.keys() - {"pipeline_hour"}
+    if unknown:
+        raise AgentsConfigError(f"schedule has unknown keys: {', '.join(sorted(unknown))}")
+    hour = raw.get("pipeline_hour", DEFAULT_PIPELINE_HOUR)
+    if isinstance(hour, bool) or not isinstance(hour, int) or not 0 <= hour <= 23:
+        raise AgentsConfigError("schedule.pipeline_hour must be an integer from 0 to 23")
+    return ScheduleConfig(pipeline_hour=hour)

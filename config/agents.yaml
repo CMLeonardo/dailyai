@@ -1,4 +1,9 @@
 # Model, turn and item limits per pipeline stage.
+# Daily pipeline (collect -> triage/summaries -> pill) at this local hour, in the user's
+# timezone. If the computer was off at that time, it runs as soon as the worker starts.
+schedule:
+  pipeline_hour: 5
+
 # Swap a model here (e.g. curator: Opus -> Sonnet) without touching code.
 stages:
   smoke:
