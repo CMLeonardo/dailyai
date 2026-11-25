@@ -1,11 +1,23 @@
 import { connection } from "next/server";
 
 import { PillItem } from "@/components/PillItem";
+import { StudyCard } from "@/components/StudyCard";
+import { apiGet, apiUrl } from "@/lib/api";
 import { fetchTodayDigest, formatDay } from "@/lib/digest";
+import type { Streak, StudySession } from "@/lib/study";
 
 export default async function TodayPage() {
   await connection(); // render per request and read API_URL at runtime
-  const result = await fetchTodayDigest(process.env.API_URL ?? "http://api:8000");
+  const [result, streak, open] = await Promise.all([
+    fetchTodayDigest(apiUrl()),
+    apiGet<Streak>("/study/streak"),
+    apiGet<{ session: StudySession | null }>("/study/sessions/open"),
+  ]);
+
+  const study =
+    streak.ok && open.ok ? (
+      <StudyCard initialStreak={streak.data} initialSession={open.data.session} />
+    ) : null;
 
   if (result.kind !== "ready") {
     return (
@@ -13,6 +25,7 @@ export default async function TodayPage() {
         <header className="header">
           <p className="brand">DailyAI</p>
         </header>
+        {study}
         <section className="empty" data-testid="pill-empty">
           {result.kind === "missing" ? (
             <>
@@ -37,9 +50,10 @@ export default async function TodayPage() {
         <p className="brand">DailyAI</p>
         <h1 className="day">{formatDay(digest.date)}</h1>
         <p className="total" data-testid="pill-total">
-          {digest.items.length} itens · {digest.total_minutes} min
+          {`${digest.items.length} itens · ${digest.total_minutes} min`}
         </p>
       </header>
+      {study}
       {digest.opening ? <p className="opening">{digest.opening}</p> : null}
       <section className="items">
         {digest.items.map((item) => (

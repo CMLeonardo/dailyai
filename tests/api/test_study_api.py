@@ -100,3 +100,16 @@ def test_no_user_yet(sqlite_session_factory: Callable[[], Session]) -> None:
     finally:
         app.dependency_overrides.clear()
     assert (response.status_code, response.json()["detail"]) == (503, "Nenhum usuário cadastrado.")
+
+
+def test_recent_sessions_newest_first(api: tuple[TestClient, Clock]) -> None:
+    client, clock = api
+    first = client.post("/study/sessions/start").json()["session"]["id"]
+    clock.now += timedelta(minutes=20)
+    client.post(f"/study/sessions/{first}/finish", json={"topics": ["ai_agents"]})
+    clock.now += timedelta(hours=1)
+    second = client.post("/study/sessions/start").json()["session"]["id"]
+    sessions = client.get("/study/sessions?days=14").json()["sessions"]
+    assert [s["id"] for s in sessions] == [second, first]
+    assert sessions[0]["ended_at"] is None and sessions[1]["minutes"] == 20
+    assert client.get("/study/sessions?days=0").status_code == 422

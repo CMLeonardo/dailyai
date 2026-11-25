@@ -28,6 +28,21 @@ def _http_error(exc: study.StudyError) -> HTTPException:
     return HTTPException(code, detail=exc.message)
 
 
+@router.get("/sessions")
+def list_sessions(
+    db: DbSession,
+    user: CurrentUser,
+    clock: Clock,
+    days: int = Query(default=14, ge=1, le=90),
+) -> dict[str, Any]:
+    if study.auto_close_stale(db, user, clock()):
+        study.recompute_streak(db, user, clock())
+        db.commit()
+    return {
+        "sessions": [study.session_view(s) for s in study.recent_sessions(db, user, clock(), days)]
+    }
+
+
 @router.get("/sessions/open")
 def get_open(db: DbSession, user: CurrentUser, clock: Clock) -> dict[str, Any]:
     if study.auto_close_stale(db, user, clock()):

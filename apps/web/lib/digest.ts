@@ -47,15 +47,16 @@ export async function fetchTodayDigest(apiUrl: string): Promise<DigestResult> {
   }
 }
 
-// "sábado, 8 de novembro" from "2026-11-08" (a calendar date, so formatted in UTC).
+// "Sábado, 8 de novembro" from "2026-11-08" (a calendar date, so formatted in UTC).
 export function formatDay(isoDate: string): string {
   const day = new Date(`${isoDate}T12:00:00Z`);
-  return new Intl.DateTimeFormat("pt-BR", {
+  const text = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
     day: "numeric",
     month: "long",
     timeZone: "UTC",
   }).format(day);
+  return text.charAt(0).toUpperCase() + text.slice(1); // "Quarta-feira, 25 de novembro"
 }
 
 export function isSafeLink(url: string): boolean {

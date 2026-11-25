@@ -1,7 +1,7 @@
 // DailyAI service worker: lets the last pill open offline.
 // Pages: network first, falling back to the cached copy. Static assets: cache first.
-const CACHE = "dailyai-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+const CACHE = "dailyai-v2";
+const SHELL = ["/", "/painel", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
@@ -23,17 +23,25 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // never cache third-party links
 
+  if (url.pathname.startsWith("/api/")) return; // live data and writes are never cached
+
   if (request.mode === "navigate") {
+    const key = url.pathname; // one cached copy per page (Hoje, Painel)
     event.respondWith(
       fetch(request)
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put("/", copy));
+            caches.open(CACHE).then((cache) => cache.put(key, copy));
           }
           return response;
         })
-        .catch(() => caches.match("/").then((cached) => cached || Response.error())),
+        .catch(() =>
+          caches
+            .match(key)
+            .then((cached) => cached || caches.match("/"))
+            .then((cached) => cached || Response.error()),
+        ),
     );
     return;
   }

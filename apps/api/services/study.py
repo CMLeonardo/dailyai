@@ -190,6 +190,18 @@ def close_days(db: Session, users: Sequence[User], now: datetime) -> None:
     db.commit()
 
 
+def recent_sessions(db: Session, user: User, now: datetime, days: int) -> list[StudySession]:
+    """Sessions started in the last `days` local days, newest first (open one included)."""
+    since = local_day(user.timezone, now) - timedelta(days=days - 1)
+    return list(
+        db.scalars(
+            select(StudySession)
+            .where(StudySession.user_id == user.id, StudySession.local_day >= since)
+            .order_by(StudySession.started_at.desc(), StudySession.id.desc())
+        )
+    )
+
+
 def session_view(session: StudySession) -> dict[str, Any]:
     return {
         "id": session.id,
