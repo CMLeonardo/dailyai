@@ -11,7 +11,7 @@ from agents.collectors.sources import build_collector
 from agents.common.sources import load_sources
 from feeds_server import server
 
-ONE_PER_TYPE = ("martin-fowler", "reddit", "hackernews", "devto")
+ONE_PER_TYPE = ("martin-fowler", "r-localllama", "hackernews", "devto")
 
 
 @pytest.mark.network

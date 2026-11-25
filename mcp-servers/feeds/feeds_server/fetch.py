@@ -14,10 +14,10 @@ import httpx
 USER_AGENT = "dailyai-feeds/0.1 (personal reader; +https://github.com/CMLeonardo)"
 MAX_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 5
-MAX_RETRY_AFTER = 30.0
+MAX_RETRY_AFTER = 60.0
 DEFAULT_MIN_INTERVAL = 0.5
 # Reddit allows only a handful of unauthenticated requests per minute (429 beyond that).
-HOST_MIN_INTERVAL: Mapping[str, float] = {"www.reddit.com": 10.0, "reddit.com": 10.0}
+HOST_MIN_INTERVAL: Mapping[str, float] = {"www.reddit.com": 20.0, "reddit.com": 20.0}
 
 Resolver = Callable[[str], Awaitable[list[str]]]
 
@@ -118,7 +118,11 @@ class SafeFetcher:
                         continue
                     if response.status_code in (429, 503) and not retried:
                         retried = True
-                        delay = _retry_after(response.headers.get("retry-after"))
+                        # Without Retry-After, wait at least the host pace (Reddit: 20 s).
+                        delay = max(
+                            _retry_after(response.headers.get("retry-after")),
+                            min(self.host_min_interval.get(host, 0.0), MAX_RETRY_AFTER),
+                        )
                         await self.sleep(delay)
                         continue
                     if response.status_code >= 400:

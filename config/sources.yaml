@@ -27,10 +27,14 @@ sources:
   - {type: rss, name: latent-space, url: "https://www.latent.space/feed"}
   - {type: rss, name: pragmatic-engineer, url: "https://newsletter.pragmaticengineer.com/feed"}
 
-  # Reddit (RSS): one combined request for the four subreddits listed in tecnico.md.
-  # Separate requests hit Reddit's unauthenticated rate limit (HTTP 429) on 2026-10-31.
-  # Pages are not downloaded for the same reason.
-  - {type: rss, name: reddit, url: "https://www.reddit.com/r/ExperiencedDevs+LocalLLaMA+MachineLearning+softwarearchitecture/.rss", fetch_page: false, max_items: 30}
+  # Reddit (RSS), one source per subreddit of tecnico.md (so "max 2 items per source" applies
+  # per subreddit). History: on 2026-10-31 the combined multi-subreddit feed worked and
+  # back-to-back single feeds hit 429; on 2026-11-25 the combined feed started returning 404.
+  # Requests to Reddit are paced 20 s apart in the feeds MCP; pages are never downloaded.
+  - {type: rss, name: r-experienceddevs, url: "https://www.reddit.com/r/ExperiencedDevs/.rss", fetch_page: false, max_items: 8}
+  - {type: rss, name: r-localllama, url: "https://www.reddit.com/r/LocalLLaMA/.rss", fetch_page: false, max_items: 8}
+  - {type: rss, name: r-machinelearning, url: "https://www.reddit.com/r/MachineLearning/.rss", fetch_page: false, max_items: 8}
+  - {type: rss, name: r-softwarearchitecture, url: "https://www.reddit.com/r/softwarearchitecture/.rss", fetch_page: false, max_items: 8}
 
   # Papers (arXiv RSS is empty on weekends)
   - {type: rss, name: arxiv-cs-ai, url: "https://rss.arxiv.org/rss/cs.AI", format: paper, fetch_page: false, default_minutes: 30, max_items: 15}

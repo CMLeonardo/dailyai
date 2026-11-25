@@ -118,3 +118,20 @@ def test_unknown_peer_is_refused_by_default() -> None:
     fetcher = make_fetcher(lambda r: httpx.Response(200, content=b"x"), require_peer_check=True)
     with pytest.raises(FetchError, match="could not verify"):
         asyncio.run(fetcher.get("https://example.com/"))
+
+
+def test_retry_without_retry_after_waits_at_least_the_host_pace() -> None:
+    responses = [httpx.Response(429), httpx.Response(200, content=b"ok")]
+    sleeps = Sleeps()
+    fetcher = make_fetcher(lambda r: responses.pop(0), sleeps=sleeps)
+    fetcher.host_min_interval = {"www.reddit.com": 20.0}
+    assert asyncio.run(fetcher.get("https://www.reddit.com/r/x/.rss")) == b"ok"
+    assert max(sleeps.calls) >= 20.0
+
+
+def test_retry_after_is_capped_at_60_seconds() -> None:
+    responses = [httpx.Response(429, headers={"retry-after": "3600"}), httpx.Response(200)]
+    sleeps = Sleeps()
+    fetcher = make_fetcher(lambda r: responses.pop(0), sleeps=sleeps)
+    asyncio.run(fetcher.get("https://example.com/feed"))
+    assert max(sleeps.calls) == 60.0

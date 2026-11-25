@@ -13,11 +13,11 @@ def _write(tmp_path: Path, body: str) -> Path:
 
 def test_repo_sources_load_with_defaults() -> None:
     sources = {s.name: s for s in load_sources()}
-    assert {"hackernews", "devto", "martin-fowler", "reddit", "arxiv-cs-ai"} <= sources.keys()
+    assert {"hackernews", "devto", "martin-fowler", "r-localllama", "arxiv-cs-ai"} <= sources.keys()
     assert sources["martin-fowler"].language == "en"
     assert sources["arxiv-cs-ai"].format == "paper"
     assert sources["arxiv-cs-ai"].default_minutes == 30
-    assert sources["reddit"].fetch_page is False
+    assert sources["r-localllama"].fetch_page is False
     assert "llm" in sources["hackernews"].params["keywords"]
     youtube = [s for s in sources.values() if s.type == "youtube"]
     assert len(youtube) == 8
