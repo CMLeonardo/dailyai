@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Response, status
 
 from api.db import check_db
 from api.log_masking import configure_logging
-from api.routers import digests
+from api.routers import digests, study
 
 configure_logging(
     os.environ.get("LOG_LEVEL") or "INFO",
@@ -17,6 +17,7 @@ configure_logging(
 
 app = FastAPI(title="DailyAI API")
 app.include_router(digests.router)
+app.include_router(study.router)
 
 
 def get_db_checker() -> Callable[[], bool]:

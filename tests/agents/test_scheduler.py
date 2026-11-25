@@ -9,7 +9,10 @@ from sqlalchemy.orm import Session
 
 from agents.common.config import AgentsConfigError, load_schedule_config
 from agents.orchestrator.scheduler import (
+    CLOSE_HOUR,
+    CLOSE_MINUTE,
     Pipeline,
+    close_study_days,
     daily_trigger,
     has_ready_pill_today,
     owner_timezone,
@@ -158,3 +161,36 @@ def test_schedule_config(tmp_path: Path) -> None:
     bad.write_text("schedule:\n  pipeline_hour: 25\nstages: {}\n", encoding="utf-8")
     with pytest.raises(AgentsConfigError, match="pipeline_hour"):
         load_schedule_config(bad)
+
+
+def test_days_close_at_0005_in_sao_paulo() -> None:
+    from zoneinfo import ZoneInfo
+
+    from apscheduler.triggers.cron import CronTrigger
+
+    trigger = CronTrigger(hour=CLOSE_HOUR, minute=CLOSE_MINUTE, timezone=ZoneInfo(SP))
+    now = datetime(2026, 11, 25, 12, tzinfo=UTC)
+    next_run = trigger.get_next_fire_time(None, now)
+    assert next_run is not None
+    assert next_run.astimezone(UTC) == datetime(2026, 11, 26, 3, 5, tzinfo=UTC)  # 00:05 -03
+
+
+def test_close_study_days_auto_closes_forgotten_sessions(
+    sqlite_session_factory: Callable[[], Session],
+) -> None:
+    from sqlalchemy import select
+
+    from api.models import Streak
+    from api.services import study
+
+    _owner(sqlite_session_factory)
+    with sqlite_session_factory() as session:
+        user = session.scalars(select(User)).one()
+        study.start_session(session, user, datetime(2026, 11, 8, 12, tzinfo=UTC))
+        session.commit()
+    close_study_days(sqlite_session_factory, now=datetime(2026, 11, 9, 3, 5, tzinfo=UTC))
+    with sqlite_session_factory() as session:
+        user = session.scalars(select(User)).one()
+        assert study.open_session(session, user) is None
+        streak = session.scalars(select(Streak)).one()
+        assert (streak.current, streak.closed_through) == (1, date(2026, 11, 8))

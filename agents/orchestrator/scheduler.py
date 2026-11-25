@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from agents.collectors.mcp_client import connect_all
@@ -27,12 +28,16 @@ from agents.orchestrator.curate import run as run_curate
 from agents.summarizer.summarizer import run_summarizer
 from agents.triage.triage import run_triage
 from api.db import get_engine
+from api.models import User
 from api.models.user import DEFAULT_TIMEZONE
 from api.services.digests import find_digest, local_today, owner
+from api.services.study import close_days
 
 logger = logging.getLogger("dailyai.scheduler")
 
 JOB_ID = "daily-pipeline"
+CLOSE_JOB_ID = "close-study-days"
+CLOSE_HOUR, CLOSE_MINUTE = 0, 5  # tecnico.md: closes the previous day at 00:05 local
 MISFIRE_GRACE = timedelta(hours=12)  # laptop asleep at 5h: still run when it wakes up
 
 Step = Callable[[], Awaitable[object]]
@@ -79,6 +84,14 @@ def default_pipeline(session_factory: SessionFactory) -> Pipeline:
     return Pipeline(steps=[("collect", _collect), ("enrich", _enrich), ("curate", _curate)])
 
 
+def close_study_days(session_factory: SessionFactory, now: datetime | None = None) -> None:
+    """Auto-closes forgotten sessions and recomputes every user's streak (idempotent)."""
+    with session_factory() as session:
+        users = list(session.scalars(select(User).order_by(User.id)))
+        close_days(session, users, now or datetime.now(UTC))
+    logger.info("study days closed for %s user(s)", len(users))
+
+
 def owner_timezone(session_factory: SessionFactory) -> str:
     with session_factory() as session:
         user = owner(session)
@@ -103,8 +116,24 @@ def daily_trigger(*, hour: int, timezone: str) -> CronTrigger:
     return CronTrigger(hour=hour, minute=0, timezone=ZoneInfo(timezone))
 
 
-def build_scheduler(pipeline: Pipeline, *, hour: int, timezone: str) -> AsyncIOScheduler:
+def build_scheduler(
+    pipeline: Pipeline,
+    *,
+    hour: int,
+    timezone: str,
+    close_days_job: Callable[[], None] | None = None,
+) -> AsyncIOScheduler:
     scheduler = AsyncIOScheduler(timezone=ZoneInfo(timezone))
+    if close_days_job is not None:
+        scheduler.add_job(
+            close_days_job,
+            CronTrigger(hour=CLOSE_HOUR, minute=CLOSE_MINUTE, timezone=ZoneInfo(timezone)),
+            id=CLOSE_JOB_ID,
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=int(MISFIRE_GRACE.total_seconds()),
+            replace_existing=True,
+        )
     scheduler.add_job(
         pipeline.run,
         daily_trigger(hour=hour, timezone=timezone),
@@ -130,8 +159,15 @@ async def serve(
     hour = load_schedule_config().pipeline_hour
     timezone = owner_timezone(factory)
 
-    scheduler = build_scheduler(daily, hour=hour, timezone=timezone)
+    def close_job() -> None:
+        try:
+            close_study_days(factory)
+        except Exception as exc:  # never takes the worker down
+            logger.warning("closing study days failed: %s", type(exc).__name__)
+
+    scheduler = build_scheduler(daily, hour=hour, timezone=timezone, close_days_job=close_job)
     scheduler.start()
+    close_job()  # idempotent: covers a computer that was off at 00:05
     job = scheduler.get_job(JOB_ID)
     logger.info("next daily pipeline at %s (%s)", job.next_run_time if job else "?", timezone)
 
