@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#5b6478"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#d7dbe4;stroke-width:1.5}
+      .t{font-size:15px;font-weight:700;fill:#1d2333}
+      .s{font-size:12px;fill:#5b6478}
+      .tag{font-size:11px;font-weight:700}
+      .ln{stroke:#5b6478;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      .h{font-size:13px;font-weight:700;letter-spacing:.08em;fill:#2f5bd3}
+    </style>
+  </defs>
+  <rect width="960" height="520" rx="18" fill="#f6f5f1"/>
+
+  <text x="32" y="40" class="h">FONTES (GRATUITAS)</text>
+  <text x="360" y="40" class="h">PIPELINE DIÁRIO · WORKER 5h</text>
+  <text x="760" y="40" class="h">ENTREGA</text>
+
+  <!-- fontes -->
+  <g>
+    <rect x="32" y="60" width="270" height="400" rx="14" class="box"/>
+    <text x="52" y="92" class="t">Servidores MCP próprios</text>
+    <text x="52" y="110" class="s">FastMCP · um container cada</text>
+    <rect x="52" y="128" width="230" height="92" rx="10" fill="#eef2fd"/>
+    <text x="66" y="152" class="t" font-size="14">mcp-feeds</text>
+    <text x="66" y="172" class="s">RSS de blogs e newsletters,</text>
+    <text x="66" y="188" class="s">Reddit, arXiv, Hacker News,</text>
+    <text x="66" y="204" class="s">dev.to</text>
+    <rect x="52" y="232" width="230" height="74" rx="10" fill="#fdeeee"/>
+    <text x="66" y="256" class="t" font-size="14">mcp-youtube</text>
+    <text x="66" y="276" class="s">YouTube Data API v3</text>
+    <text x="66" y="292" class="s">canais curados, duração real</text>
+    <rect x="52" y="318" width="230" height="74" rx="10" fill="#eef6ef"/>
+    <text x="66" y="342" class="t" font-size="14">mcp-linkedin-search</text>
+    <text x="66" y="362" class="s">artigos públicos (Pulse) via</text>
+    <text x="66" y="378" class="s">Sonnet + busca web</text>
+    <text x="52" y="420" class="s">Fontes em config/sources.yaml</text>
+    <text x="52" y="438" class="s">Falha de uma fonte não para o resto</text>
+  </g>
+
+  <!-- pipeline -->
+  <g>
+    <rect x="340" y="60" width="380" height="52" rx="12" class="box"/>
+    <text x="358" y="84" class="t">1 · Coleta e normalização</text>
+    <text x="358" y="101" class="s">URL canônica, hash, dedup, minutos (230 palavras/min)</text>
+    <text x="700" y="84" class="tag" fill="#5b6478" text-anchor="end">código</text>
+
+    <rect x="340" y="132" width="380" height="52" rx="12" class="box"/>
+    <text x="358" y="156" class="t">2 · Triagem</text>
+    <text x="358" y="173" class="s">relevante? tema, nível, idioma, nota 0–10</text>
+    <text x="700" y="156" class="tag" fill="#2f8f5b" text-anchor="end">Haiku</text>
+
+    <rect x="340" y="204" width="380" height="52" rx="12" class="box"/>
+    <text x="358" y="228" class="t">3 · Resumo em português</text>
+    <text x="358" y="245" class="s">os ~30 melhores, 2–3 linhas cada</text>
+    <text x="700" y="228" class="tag" fill="#2f8f5b" text-anchor="end">Haiku</text>
+
+    <rect x="340" y="276" width="380" height="52" rx="12" class="box"/>
+    <text x="358" y="300" class="t">4 · Curadoria da pílula</text>
+    <text x="358" y="317" class="s">candidatos + histórico → 30–60 min, com motivo</text>
+    <text x="700" y="300" class="tag" fill="#b4472f" text-anchor="end">Opus</text>
+
+    <rect x="340" y="348" width="380" height="52" rx="12" class="box"/>
+    <text x="358" y="372" class="t">5 · Validação por regras</text>
+    <text x="358" y="389" class="s">tempo, 40% por tema, 2 por fonte, 1 paper, sem repetir</text>
+    <text x="700" y="372" class="tag" fill="#5b6478" text-anchor="end">código</text>
+
+    <rect x="340" y="420" width="380" height="52" rx="12" class="box"/>
+    <text x="358" y="444" class="t">6 · Abertura do dia</text>
+    <text x="358" y="461" class="s">parágrafo com o destaque mais importante</text>
+    <text x="700" y="444" class="tag" fill="#6a4fc4" text-anchor="end">Sonnet</text>
+
+    <path class="ln" d="M530 112 v18"/>
+    <path class="ln" d="M530 184 v18"/>
+    <path class="ln" d="M530 256 v18"/>
+    <path class="ln" d="M530 328 v18"/>
+    <path class="ln" d="M530 400 v18"/>
+    <path d="M338 374 h-14 v-74 h14" stroke="#b4472f" stroke-width="1.6" fill="none" stroke-dasharray="4 3" marker-end="url(#a)"/>
+    <text x="318" y="337" class="tag" style="fill:#b4472f" text-anchor="middle" transform="rotate(-90 318 337)">reparo</text>
+    <path class="ln" d="M302 200 h36"/>
+  </g>
+
+  <!-- entrega -->
+  <g>
+    <rect x="760" y="60" width="170" height="110" rx="14" class="box"/>
+    <text x="778" y="90" class="t">PostgreSQL 16</text>
+    <text x="778" y="110" class="s">content_items, digests,</text>
+    <text x="778" y="126" class="s">agent_runs (consumo),</text>
+    <text x="778" y="142" class="s">users… tudo com user_id</text>
+
+    <rect x="760" y="196" width="170" height="80" rx="14" class="box"/>
+    <text x="778" y="226" class="t">API FastAPI</text>
+    <text x="778" y="246" class="s">GET /digests/today</text>
+    <text x="778" y="262" class="s">GET /health</text>
+
+    <rect x="760" y="302" width="170" height="98" rx="14" fill="#2f5bd3"/>
+    <text x="778" y="332" class="t" style="fill:#fff">PWA no celular</text>
+    <text x="778" y="352" class="s" style="fill:#dfe7ff">pílula, estudo,</text>
+    <text x="778" y="368" class="s" style="fill:#dfe7ff">ofensiva e painel</text>
+    <text x="778" y="384" class="s" style="fill:#dfe7ff">via Tailscale (HTTPS)</text>
+
+    <path class="ln" d="M722 446 h20 v-330 h16"/>
+    <path class="ln" d="M845 170 v24"/>
+    <path class="ln" d="M845 276 v24"/>
+  </g>
+
+  <text x="32" y="496" class="s">Tudo roda em Docker Compose na máquina do dono. A IA usa a assinatura Claude Pro (Claude Agent SDK); o modelo de cada etapa fica em config/agents.yaml.</text>
+</svg>
